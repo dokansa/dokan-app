@@ -570,7 +570,13 @@ class StoreConfig {
     this.designCategoryIds = const [],
     this.designLabel = '',
     this.designPlaceholder = '',
+    this.minAndroid = 0,
+    this.minIos = 0,
   });
+
+  /// Lowest app code (see app_version.dart) allowed on each platform; 0 = no minimum.
+  final int minAndroid;
+  final int minIos;
 
   /// Products in these categories take an engraving/design text.
   final List<int> designCategoryIds;
@@ -594,7 +600,15 @@ class StoreConfig {
 
   factory StoreConfig.fromJson(Map<String, dynamic> j) {
     final cw = (j['chatwoot'] as Map?) ?? const {};
+    final minV = (j['min_app_version'] as Map?) ?? const {};
+    int minCode(Object? v) {
+      final t = (v ?? '').toString().trim();
+      return RegExp(r'^\d+$').hasMatch(t) ? int.parse(t) : 0;
+    }
+
     return StoreConfig(
+      minAndroid: minCode(minV['android']),
+      minIos: minCode(minV['ios']),
       paymentMethods: [
         for (final p in (j['payment_methods'] as List? ?? const []))
           PaymentMethod((p as Map)['id'].toString(), cleanText(p['title']), cleanText(p['description']))
