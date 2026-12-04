@@ -8,6 +8,7 @@ import 'api/client.dart';
 import 'l10n/lang.dart';
 import 'router.dart';
 import 'screens/welcome_screen.dart';
+import 'services/error_reporter.dart';
 import 'services/push_service.dart';
 import 'state/providers.dart';
 import 'theme.dart';
@@ -15,6 +16,7 @@ import 'widgets/update_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ErrorReporter.install();
   final prefs = await SharedPreferences.getInstance();
   await AppLang.load(prefs);
   await Onboarding.load(prefs);

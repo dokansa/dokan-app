@@ -499,8 +499,11 @@ class OrderDetail {
     required this.tracking,
     required this.canCancel,
     required this.timeline,
+    this.payUrl,
   });
 
+  /// Signed link to the store's pay page while the order is still unpaid online (else null).
+  final String? payUrl;
   final OrderSummary summary;
   final List<OrderLine> items;
   final String shippingTotal;
@@ -530,6 +533,7 @@ class OrderDetail {
           ? Tracking(carrier: t['carrier']?.toString(), number: t['number']?.toString(), url: t['url']?.toString())
           : null,
       canCancel: j['can_cancel'] == true,
+      payUrl: (j['pay_url'] is String && (j['pay_url'] as String).startsWith('http')) ? j['pay_url'] as String : null,
       timeline: [
         for (final s in (j['timeline'] as List? ?? const []))
           TimelineStep(_int((s as Map)['stage']), cleanText(s['label']), DateTime.tryParse(s['date']?.toString() ?? ''))

@@ -177,7 +177,7 @@ class Dokan_App_Admin {
 			'claude_bad' => array( 'error', 0 === $count ? 'تعذر الاتصال بـ Claude (قد يكون الخادم يمنع الاتصالات الخارجية، مثل نسخة الـ staging).' : sprintf( 'رفض Claude الطلب (HTTP %d). تأكد من المفتاح واسم النموذج.', $count ) ),
 			'claude_nok' => array( 'error', 'أدخل مفتاح Claude API أولاً.' ),
 		);
-		$tab = isset( $_GET['tab'] ) && 'search' === $_GET['tab'] ? 'search' : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification
+		$tab = isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'search', 'errors' ), true ) ? sanitize_key( $_GET['tab'] ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification
 		?>
 		<div class="wrap" dir="rtl" style="max-width:960px">
 			<h1>تطبيق دكان</h1>
@@ -187,8 +187,14 @@ class Dokan_App_Admin {
 			<nav class="nav-tab-wrapper" style="margin-bottom:12px">
 				<a class="nav-tab <?php echo 'settings' === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG ) ); ?>">الإعدادات</a>
 				<a class="nav-tab <?php echo 'search' === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG . '&tab=search' ) ); ?>">بحث العملاء</a>
+				<a class="nav-tab <?php echo 'errors' === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::SLUG . '&tab=errors' ) ); ?>">أخطاء التطبيق</a>
 			</nav>
 			<?php
+			if ( 'errors' === $tab ) {
+				Dokan_App_Reliability::render_admin_tab();
+				echo '</div>';
+				return;
+			}
 			if ( 'search' === $tab ) {
 				self::render_search_tab();
 				echo '</div>';

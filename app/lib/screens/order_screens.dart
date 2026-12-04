@@ -8,6 +8,7 @@ import '../l10n/lang.dart';
 import '../models/models.dart';
 import '../router.dart';
 import '../state/providers.dart';
+import 'payment_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/permission_prompts.dart';
@@ -164,6 +165,24 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     }
   }
 
+  Future<void> _payNow(OrderDetail o) async {
+    final paid = await context.push<bool>(
+          '/pay',
+          extra: PaymentArgs(url: o.payUrl!, orderId: o.summary.id, retry: o.summary.status.replaceFirst('wc-', '') == 'failed'),
+        ) ??
+        false;
+    if (paid) {
+      try {
+        await ref.read(storeApiProvider).clearCart();
+      } catch (_) {}
+    }
+    ref.invalidate(orderProvider(o.summary.id));
+    ref.invalidate(ordersProvider);
+    if (mounted && paid) {
+      showMessage(context, context.tr('تم الدفع، شكراً لك!', 'Payment received, thank you!'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = ref.watch(orderProvider(widget.id));
@@ -210,6 +229,25 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                 ),
               _StatusCard(order: o, heads: _heads(context)),
               const SizedBox(height: 16),
+              if (o.payUrl != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(18)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text(
+                      context.tr('الطلب لسا ما اندفع. كمّل الدفع عشان نجهزه لك.', "This order isn't paid yet. Finish paying so we can prepare it."),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : () => _payNow(o),
+                      icon: const Icon(Icons.credit_card_rounded, size: 18),
+                      label: Text(context.tr('ادفع الآن', 'Pay now')),
+                    ),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+              ],
               if (o.stage > 0) _Timeline(order: o, stages: _stages(context)),
               const SizedBox(height: 16),
               Row(children: [

@@ -3,7 +3,7 @@
  * Plugin Name:       Dokan App API
  * Plugin URI:        https://dokansa.com
  * Description:       واجهة برمجية لتطبيق دكان للجوال: تسجيل الدخول برمز التحقق، الحيوانات الأليفة، الطلبات والتتبع، الإشعارات، البحث الذكي والمساعد، العربية والإنجليزية، وإعدادات التطبيق.
- * Version:           1.4.5
+ * Version:           1.4.6
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Dokan Saudi
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DOKAN_APP_VERSION', '1.4.5' );
+define( 'DOKAN_APP_VERSION', '1.4.6' );
 define( 'DOKAN_APP_FILE', __FILE__ );
 define( 'DOKAN_APP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'DOKAN_APP_NS', 'dokan-app/v1' );
@@ -39,6 +39,7 @@ require_once DOKAN_APP_DIR . 'includes/class-dokan-app-rest.php';
 require_once DOKAN_APP_DIR . 'includes/class-dokan-app-admin.php';
 require_once DOKAN_APP_DIR . 'includes/class-dokan-app-complaints.php';
 require_once DOKAN_APP_DIR . 'includes/class-dokan-app-staging-pay.php';
+require_once DOKAN_APP_DIR . 'includes/class-dokan-app-reliability.php';
 
 /**
  * Declare HPOS (custom order tables) compatibility.
@@ -100,6 +101,7 @@ Dokan_App_Store_API::init();
 Dokan_App_Push::init();
 Dokan_App_Reminders::init();
 Dokan_App_Orders::init();
+Dokan_App_Reliability::init();
 Dokan_App_Search::init();
 Dokan_App_REST::init();
 

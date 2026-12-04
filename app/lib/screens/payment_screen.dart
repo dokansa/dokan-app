@@ -10,9 +10,12 @@ import '../theme.dart';
 import '../widgets/common.dart';
 
 class PaymentArgs {
-  PaymentArgs({required this.url, required this.orderId});
+  PaymentArgs({required this.url, required this.orderId, this.retry = false});
   final String url;
   final int orderId;
+
+  /// Paying again for an order whose first attempt failed: "failed" is where it starts, not the end.
+  final bool retry;
 }
 
 /// Opens the gateway's own page (MyFatoorah / Tabby / Tamara) in the phone's secure browser
@@ -87,7 +90,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       setState(() => _status = st);
       if (_paid.contains(st)) {
         _finish(true);
-      } else if (_dead.contains(st)) {
+      } else if (_dead.contains(st) && !(widget.args.retry && st == 'failed')) {
         _finish(false);
       } else if (manual) {
         showMessage(
