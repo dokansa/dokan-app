@@ -1473,7 +1473,7 @@ class Dokan_App_REST {
 				if ( ! in_array( $platform, array( 'ios', 'android' ), true ) ) {
 					return Dokan_App_Helpers::error( 'dokan_app_invalid_platform', 'نوع الجهاز غير صحيح.', 400 );
 				}
-				Dokan_App_Push::add_device( get_current_user_id(), $token, $platform );
+				Dokan_App_Push::add_device( get_current_user_id(), $token, $platform, ! empty( $body['topics'] ) );
 				return array( 'ok' => true );
 			}
 		);

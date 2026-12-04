@@ -59,7 +59,7 @@ class AppApi {
       [for (final s in (await _c.get('$_b/pets/$id/stock') as List)) StockItem.fromJson(_m(s))];
 
   Future<void> registerDevice(String token, String platform) =>
-      _c.post('$_b/devices', body: {'token': token, 'platform': platform});
+      _c.post('$_b/devices', body: {'token': token, 'platform': platform, 'topics': true});
 
   Future<void> unregisterDevice(String token) => _c.delete('$_b/devices', body: {'token': token});
 

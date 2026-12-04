@@ -11,6 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Dokan_App_Push {
 
+	const TOPIC_PREFIX = 'all_';
+
 	const META_DEVICES = '_dokan_app_devices';
 	const MAX_DEVICES  = 10;
 	const TOKEN_CACHE  = 'dokan_app_fcm_access_token';
@@ -44,7 +46,7 @@ class Dokan_App_Push {
 	 * @param string $token    FCM token.
 	 * @param string $platform ios|android.
 	 */
-	public static function add_device( $user_id, $token, $platform ) {
+	public static function add_device( $user_id, $token, $platform, $topics = false ) {
 		// A device token belongs to one user only: remove it from others.
 		self::remove_token_everywhere( $token, $user_id );
 		$devices = array_filter(
@@ -57,6 +59,7 @@ class Dokan_App_Push {
 			'token'    => $token,
 			'platform' => $platform,
 			'updated'  => time(),
+			'topics'   => (bool) $topics,
 		);
 		usort(
 			$devices,
@@ -209,7 +212,7 @@ class Dokan_App_Push {
 	 * @param array  $data         String data.
 	 * @return string ok|invalid|error
 	 */
-	private static function send_one( $device_token, $title, $body, $data ) {
+	private static function send_one( $device_token, $title, $body, $data, $target = 'token' ) {
 		$sa     = self::service_account();
 		$access = self::access_token();
 		if ( ! $sa || '' === $access ) {
@@ -223,7 +226,7 @@ class Dokan_App_Push {
 		}
 		$msg = array(
 			'message' => array(
-				'token'        => $device_token,
+				$target        => $device_token,
 				'notification' => array(
 					'title' => $title,
 					'body'  => $body,
@@ -312,6 +315,15 @@ class Dokan_App_Push {
 	 * @return array {users, sent}
 	 */
 	public static function broadcast( $title, $body, $data = array(), $title_en = '', $body_en = '' ) {
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 0 ); // phpcs:ignore
+		}
+		$has_en = '' !== $title_en && '' !== $body_en;
+		// 1) Every phone with the app (signed in or not) listens on a language topic: one request each.
+		$topic_ok = 'ok' === self::send_one( self::TOPIC_PREFIX . 'ar', $title, $body, $data, 'topic' );
+		self::send_one( self::TOPIC_PREFIX . 'en', $has_en ? $title_en : $title, $has_en ? $body_en : $body, $data, 'topic' );
+
+		// 2) Older app versions that don't listen on the topic yet: their saved devices only.
 		$users = get_users(
 			array(
 				'meta_key'     => self::META_DEVICES, // phpcs:ignore WordPress.DB.SlowDBQuery
@@ -321,17 +333,24 @@ class Dokan_App_Push {
 			)
 		);
 		$sent = 0;
-		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( 0 ); // phpcs:ignore
-		}
-		$has_en = '' !== $title_en && '' !== $body_en;
 		foreach ( $users as $uid ) {
-			$en    = $has_en && 'en' === Dokan_App_Helpers::user_lang( (int) $uid );
-			$sent += self::send_to_user( (int) $uid, $en ? $title_en : $title, $en ? $body_en : $body, $data );
+			$en = $has_en && 'en' === Dokan_App_Helpers::user_lang( (int) $uid );
+			foreach ( self::devices( (int) $uid ) as $d ) {
+				if ( empty( $d['token'] ) || ! empty( $d['topics'] ) ) {
+					continue;
+				}
+				$r = self::send_one( $d['token'], $en ? $title_en : $title, $en ? $body_en : $body, $data );
+				if ( 'ok' === $r ) {
+					$sent++;
+				} elseif ( 'invalid' === $r ) {
+					self::remove_device( (int) $uid, $d['token'] );
+				}
+			}
 		}
 		return array(
 			'users' => count( $users ),
 			'sent'  => $sent,
+			'topic' => $topic_ok,
 		);
 	}
 

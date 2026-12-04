@@ -166,7 +166,8 @@ class Dokan_App_Admin {
 		$msgs   = array(
 			'saved'      => array( 'success', 'تم حفظ الإعدادات.' ),
 			'sa_invalid' => array( 'error', 'ملف حساب الخدمة (Service Account JSON) غير صالح. لم يتم حفظه.' ),
-			'sent'       => array( 'success', sprintf( 'تم إرسال الإشعار إلى %d جهاز.', $count ) ),
+			'sent'       => array( 'success', 'تم إرسال الإشعار لكل أجهزة التطبيق، المسجّلين وغير المسجّلين.' ),
+			'sent_fail'  => array( 'error', sprintf( 'ما قدرنا نرسل الإشعار العام (وصل لـ %d جهاز فقط من النسخ القديمة). تأكد من ملف Firebase.', $count ) ),
 			'push_off'   => array( 'error', 'الإشعارات غير مفعّلة: أضف ملف حساب الخدمة لـ Firebase أولاً.' ),
 			'empty'      => array( 'error', 'يرجى كتابة عنوان ونص الإشعار.' ),
 			'test_sent'  => array( 'success', sprintf( 'تم إرسال إشعار تجريبي إلى %d جهاز.', $count ) ),
@@ -444,6 +445,7 @@ class Dokan_App_Admin {
 
 			<hr>
 			<h2>إرسال إشعار لجميع مستخدمي التطبيق</h2>
+			<p class="description">يوصل لكل من عنده التطبيق ومفعّل الإشعارات، سواء سجّل دخول أو لا.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('سيتم إرسال الإشعار لجميع المستخدمين. متابعة؟');">
 				<input type="hidden" name="action" value="dokan_app_broadcast">
 				<?php wp_nonce_field( 'dokan_app_broadcast' ); ?>
@@ -744,7 +746,7 @@ class Dokan_App_Admin {
 		$title_en = isset( $_POST['title_en'] ) ? sanitize_text_field( wp_unslash( $_POST['title_en'] ) ) : '';
 		$body_en  = isset( $_POST['body_en'] ) ? sanitize_textarea_field( wp_unslash( $_POST['body_en'] ) ) : '';
 		$r        = Dokan_App_Push::broadcast( $title, $body, $data, $title_en, $body_en );
-		self::back( 'sent', max( 0, (int) $r['sent'] ) );
+		self::back( ! empty( $r['topic'] ) ? 'sent' : 'sent_fail', max( 0, (int) $r['sent'] ) );
 	}
 
 	/**

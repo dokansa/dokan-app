@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../firebase_options.dart';
+import '../l10n/lang.dart';
 import '../router.dart';
 import '../state/providers.dart';
 
@@ -31,6 +32,13 @@ class PushService {
     _ready = true;
     final fm = FirebaseMessaging.instance;
 
+    // Every phone with the app listens on the store's announcement channel for its language,
+    // signed in or not, so announcements reach guests too.
+    unawaited(_listenTopics(container.read(langProvider)));
+    container.listen(langProvider, (prev, lang) {
+      if (prev != lang) unawaited(_listenTopics(lang));
+    });
+
     // Register whenever the customer is logged in AND has already allowed notifications.
     // Asking for permission happens through our own explanation first (askNotifications).
     container.listen(sessionProvider, (prev, user) {
@@ -53,6 +61,19 @@ class PushService {
   }
 
   static bool get available => _ready;
+
+  static Future<void> _listenTopics(String lang) async {
+    if (!_ready) return;
+    try {
+      final fm = FirebaseMessaging.instance;
+      final on = lang == 'en' ? 'all_en' : 'all_ar';
+      final off = lang == 'en' ? 'all_ar' : 'all_en';
+      await fm.subscribeToTopic(on);
+      await fm.unsubscribeFromTopic(off);
+    } catch (e) {
+      debugPrint('Topic subscribe failed: $e');
+    }
+  }
 
   /// Whether the customer has allowed notifications (null = can't tell / push not set up).
   static Future<bool?> isAllowed() async {
@@ -117,6 +138,7 @@ class PushService {
         return;
       }
       if (Platform.isIOS) await fm.getAPNSToken();
+      unawaited(_listenTopics(container.read(langProvider)));
       _token ??= await fm.getToken();
       if (_token == null) return;
       await container.read(appApiProvider).registerDevice(_token!, Platform.isIOS ? 'ios' : 'android');
@@ -146,7 +168,12 @@ class PushService {
       case 'promo':
       case 'link':
         final link = data['link']?.toString() ?? '';
-        if (link.startsWith('/')) router.push(link);
+        final pid = data['product_id']?.toString() ?? '';
+        if (link.startsWith('/')) {
+          router.push(link);
+        } else if (pid.isNotEmpty && pid != '0') {
+          router.push('/product/$pid');
+        }
         break;
     }
   }
