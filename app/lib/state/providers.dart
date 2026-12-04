@@ -49,6 +49,11 @@ class SessionNotifier extends Notifier<AppUser?> {
 
   /// Returns how many earlier orders (placed with this phone) were linked to the account.
   Future<int> verifyOtp(String phone, String code, {String? name}) async {
+    // What the customer put in the cart as a guest, so signing in never empties it.
+    final guestItems = [
+      for (final i in ref.read(cartProvider).valueOrNull?.items ?? const <CartItem>[])
+        if (i.bundledBy.isEmpty && i.productId > 0) (i.productId, i.quantity),
+    ];
     final (token, user, linked) = await _api.verifyOtp(phone, code, name: name);
     await _client.setAuthToken(token);
     state = user;
@@ -56,6 +61,20 @@ class SessionNotifier extends Notifier<AppUser?> {
     ref.invalidate(ordersProvider);
     ref.invalidate(purchasedProductsProvider);
     await ref.read(cartProvider.notifier).refresh();
+    // The store normally moves the guest cart to the account; if the account cart still
+    // comes back empty, put the items back from here.
+    final now = ref.read(cartProvider).valueOrNull;
+    if (guestItems.isNotEmpty && (now == null || now.items.isEmpty)) {
+      final store = ref.read(storeApiProvider);
+      for (final (id, qty) in guestItems) {
+        try {
+          await store.addItem(id, qty);
+        } catch (_) {
+          // Out of stock or no longer sold: skip it, keep the rest.
+        }
+      }
+      await ref.read(cartProvider.notifier).refresh();
+    }
     return linked;
   }
 
