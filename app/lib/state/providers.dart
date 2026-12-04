@@ -26,6 +26,11 @@ final configProvider = FutureProvider<StoreConfig>((ref) => ref.watch(appApiProv
 class SessionNotifier extends Notifier<AppUser?> {
   @override
   AppUser? build() {
+    // The store rejected the saved login: show the customer as signed out.
+    _client.onSignedOut = () {
+      state = null;
+      ref.invalidate(ordersProvider);
+    };
     _restore();
     return null;
   }
@@ -35,12 +40,16 @@ class SessionNotifier extends Notifier<AppUser?> {
 
   bool get isLoggedIn => _client.authToken != null;
 
-  Future<void> _restore() async {
+  Future<void> _restore([int attempt = 0]) async {
     if (_client.authToken == null) return;
     try {
       state = await _api.me();
     } catch (_) {
-      // Token expired or offline; the client clears an invalid token itself.
+      // Token expired (the client clears it and signs out), or simply offline: the saved
+      // login is still good, so try again shortly instead of asking for a new code.
+      if (_client.authToken != null && attempt < 5) {
+        Future.delayed(Duration(seconds: 4 * (attempt + 1)), () => _restore(attempt + 1));
+      }
     }
   }
 
@@ -60,7 +69,11 @@ class SessionNotifier extends Notifier<AppUser?> {
     ref.invalidate(petsProvider);
     ref.invalidate(ordersProvider);
     ref.invalidate(purchasedProductsProvider);
-    await ref.read(cartProvider.notifier).refresh();
+    try {
+      await ref.read(cartProvider.notifier).refresh();
+    } catch (_) {
+      // Signed in already; a network blip here must not look like a failed login.
+    }
     // The store normally moves the guest cart to the account; if the account cart still
     // comes back empty, put the items back from here.
     final now = ref.read(cartProvider).valueOrNull;
@@ -73,7 +86,9 @@ class SessionNotifier extends Notifier<AppUser?> {
           // Out of stock or no longer sold: skip it, keep the rest.
         }
       }
-      await ref.read(cartProvider.notifier).refresh();
+      try {
+        await ref.read(cartProvider.notifier).refresh();
+      } catch (_) {}
     }
     return linked;
   }

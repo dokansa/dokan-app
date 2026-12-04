@@ -107,8 +107,11 @@ class ApiClient {
   Future<dynamic> get(String url, {Map<String, dynamic>? query}) =>
       _send(() => dio.get(url, queryParameters: query));
 
-  Future<dynamic> post(String url, {Object? body, Map<String, String>? headers}) =>
-      _send(() => dio.post(url, data: body ?? const {}, options: headers == null ? null : Options(headers: headers)));
+  Future<dynamic> post(String url, {Object? body, Map<String, String>? headers, Duration? timeout}) => _send(() => dio.post(
+        url,
+        data: body ?? const {},
+        options: (headers == null && timeout == null) ? null : Options(headers: headers, receiveTimeout: timeout),
+      ));
 
   Future<dynamic> patch(String url, {Object? body}) =>
       _send(() => dio.patch(url, data: body ?? const {}));
@@ -127,7 +130,11 @@ class ApiClient {
     return (data, pages);
   }
 
-  Future<dynamic> _send(Future<Response> Function() call) async {
+  /// Called when the store rejects the saved login (expired, or signed out on another phone),
+  /// so the app shows the customer as signed out instead of quietly continuing as a guest.
+  void Function()? onSignedOut;
+
+  Future<dynamic> _send(Future<Response> Function() call, {bool retried = false}) async {
     Response res;
     try {
       res = await call();
@@ -148,8 +155,14 @@ class ApiClient {
       final m = data['message']?.toString();
       if (m != null && m.isNotEmpty) msg = _stripTags(m);
     }
-    if (status == 401 || code == 'dokan_app_invalid_token') {
+    // An old cart nonce (app left in the background for a day): the error carries a fresh
+    // one, which the interceptor has already saved, so try once more.
+    if (!retried && (code == 'woocommerce_rest_invalid_nonce' || code == 'woocommerce_rest_missing_nonce')) {
+      return _send(call, retried: true);
+    }
+    if ((status == 401 || code == 'dokan_app_invalid_token') && authToken != null) {
       await setAuthToken(null);
+      onSignedOut?.call();
     }
     throw ApiError(msg, code: code, status: status);
   }

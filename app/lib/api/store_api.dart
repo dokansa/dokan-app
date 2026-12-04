@@ -67,6 +67,12 @@ class StoreApi {
         headers: designText.trim().isEmpty ? null : {'X-Dokan-Design-Text': Uri.encodeComponent(designText.trim())},
       ));
 
+  /// Empties the cart (after an order is paid in the payment browser, whose thank-you page
+  /// can't clear the app's own cart session).
+  Future<void> clearCart() async {
+    await _c.delete('$_b/cart/items');
+  }
+
   Future<Cart> updateItem(String key, int quantity) async =>
       _cart(await _c.post('$_b/cart/update-item', body: {'key': key, 'quantity': quantity}));
 
@@ -107,7 +113,7 @@ class StoreApi {
           if (accuracy != null) 'accuracy': accuracy,
         },
       },
-    }) as Map;
+    }, timeout: const Duration(seconds: 90)) as Map;
     final pr = (d['payment_result'] as Map?) ?? const {};
     return CheckoutResult(
       orderId: int.tryParse('${d['order_id']}') ?? 0,

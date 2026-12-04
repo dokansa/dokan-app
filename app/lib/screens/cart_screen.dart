@@ -55,6 +55,17 @@ String _normCity(String s) => s
     .replaceAll(RegExp(r'\s+'), '')
     .toLowerCase();
 
+/// Arabic-Indic and Persian digits (٠٥٥…) to 0-9, so the store's phone check accepts them.
+String _latinDigits(String s) {
+  const ar = '٠١٢٣٤٥٦٧٨٩', fa = '۰۱۲۳۴۵۶۷۸۹';
+  final b = StringBuffer();
+  for (final ch in s.split('')) {
+    final i = ar.indexOf(ch), j = fa.indexOf(ch);
+    b.write(i >= 0 ? '$i' : (j >= 0 ? '$j' : ch));
+  }
+  return b.toString();
+}
+
 /// «العنوان الوطني: RHNA8007» at the start of address line 2.
 final _nationalRe = RegExp(r'(?:العنوان الوطني|National address)\s*[:：]?\s*([A-Za-z]{4}\s?[0-9]{4})');
 
@@ -152,6 +163,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       var paid = true;
       if (result.needsPaymentPage) {
         paid = await context.push<bool>('/pay', extra: PaymentArgs(url: result.redirectUrl, orderId: result.orderId)) ?? false;
+        // Paid in the payment browser: its thank-you page can't empty the app's cart, so do it
+        // here — otherwise a second "Place order" could create and charge a second order.
+        if (paid) {
+          try {
+            await ref.read(storeApiProvider).clearCart();
+          } catch (_) {}
+        }
       }
       await ref.read(cartProvider.notifier).refresh();
       ref.invalidate(ordersProvider);
@@ -163,7 +181,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       } else {
         showMessage(
           context,
-          context.tr('ما اكتمل الدفع. طلبك محفوظ وتقدر تكمله من طلباتي', "Payment wasn't completed. Your order is saved in My orders."),
+          context.tr('ما اكتمل الدفع. منتجاتك باقية في السلة — اضغط «أكّد الطلب» مرة ثانية لما تكون جاهز.',
+              "Payment wasn't completed. Your items are still in the cart — tap Place order again when you're ready."),
           error: true,
         );
       }
@@ -871,7 +890,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
           ? _loc!.postcode
           : (widget.cart.shippingAddress['postcode'] ?? '').toString(),
       'country': 'SA',
-      'phone': v['phone'],
+      'phone': _latinDigits(v['phone'] ?? ''),
     };
     final billing = {
       ...shipping,
