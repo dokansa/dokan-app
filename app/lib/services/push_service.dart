@@ -3,7 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,6 +57,8 @@ class PushService {
     }
     FirebaseMessaging.onMessage.listen((m) {
       if (m.data['type'] == 'order') container.invalidate(ordersProvider);
+      // Android shows nothing for a notification that arrives while the app is open: show it here.
+      _showInApp(container, m);
     });
   }
 
@@ -151,6 +153,33 @@ class PushService {
     if (!_ready || _token == null) return;
     try {
       await container.read(appApiProvider).unregisterDevice(_token!);
+    } catch (_) {}
+  }
+
+  static void _showInApp(ProviderContainer container, RemoteMessage m) {
+    try {
+      final n = m.notification;
+      if (n == null) return;
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx == null) return;
+      final messenger = ScaffoldMessenger.maybeOf(ctx);
+      if (messenger == null) return;
+      final title = n.title ?? '';
+      final body = n.body ?? '';
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          duration: const Duration(seconds: 6),
+          behavior: SnackBarBehavior.floating,
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (title.isNotEmpty) Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (body.isNotEmpty) Text(body),
+          ]),
+          action: SnackBarAction(
+            label: AppLang.t('افتح', 'Open'),
+            onPressed: () => _open(container, m.data),
+          ),
+        ));
     } catch (_) {}
   }
 
