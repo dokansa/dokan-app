@@ -30,6 +30,77 @@ class Dokan_App_Reliability {
 		add_action( 'woocommerce_order_status_changed', array( __CLASS__, 'on_status_changed' ), 20, 4 );
 		add_action( 'woocommerce_payment_complete', array( __CLASS__, 'on_payment_complete' ), 20, 1 );
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+		// Bundles (cartons) have no stock of their own: cap them by the stock of what's inside.
+		add_filter( 'woocommerce_store_api_product_quantity_maximum', array( __CLASS__, 'bundle_max' ), 20, 3 );
+	}
+
+	/**
+	 * Components of a WPC bundle as [ [product_id, qty], ... ].
+	 *
+	 * @param WC_Product $product Bundle.
+	 */
+	private static function bundle_parts( $product ) {
+		$out = array();
+		if ( method_exists( $product, 'get_items' ) ) {
+			foreach ( (array) $product->get_items() as $it ) {
+				$id  = isset( $it['id'] ) ? (int) $it['id'] : 0;
+				$qty = isset( $it['qty'] ) ? (float) $it['qty'] : 1;
+				if ( $id > 0 && $qty > 0 ) {
+					$out[] = array( $id, $qty );
+				}
+			}
+			if ( $out ) {
+				return $out;
+			}
+		}
+		$raw = (string) $product->get_meta( 'woosb_ids' );
+		foreach ( array_filter( explode( ',', $raw ) ) as $pair ) {
+			$bits = explode( '/', $pair );
+			$id   = (int) $bits[0];
+			$qty  = isset( $bits[1] ) ? (float) $bits[1] : 1;
+			if ( $id > 0 && $qty > 0 ) {
+				$out[] = array( $id, $qty );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Most bundles of this product that can be made from what's in stock (null = no limit).
+	 *
+	 * @param WC_Product $product Bundle.
+	 */
+	public static function bundle_stock_max( $product ) {
+		$max = null;
+		foreach ( self::bundle_parts( $product ) as $part ) {
+			$c = wc_get_product( $part[0] );
+			if ( ! $c ) {
+				continue;
+			}
+			if ( ! $c->is_in_stock() ) {
+				return 0;
+			}
+			if ( ! $c->managing_stock() || $c->backorders_allowed() ) {
+				continue;
+			}
+			$can = (int) floor( max( 0, (float) $c->get_stock_quantity() ) / $part[1] );
+			$max = null === $max ? $can : min( $max, $can );
+		}
+		return $max;
+	}
+
+	public static function bundle_max( $value, $product, $cart_item = null ) {
+		try {
+			if ( $product instanceof WC_Product && 'woosb' === $product->get_type() ) {
+				$m = self::bundle_stock_max( $product );
+				if ( null !== $m ) {
+					return max( 0, min( (int) $value, $m ) );
+				}
+			}
+		} catch ( \Throwable $e ) {
+			return $value;
+		}
+		return $value;
 	}
 
 	/* ------------------------------------------------------------------ Pay now */

@@ -415,8 +415,14 @@ class _CartLine extends StatelessWidget {
                       _Stepper(
                         qty: item.quantity,
                         busy: busy,
+                        atMax: item.maxQty > 0 && item.quantity >= item.maxQty,
                         onMinus: () => onQty(item.quantity - 1),
-                        onPlus: () => onQty(item.quantity + 1),
+                        onPlus: () => item.maxQty > 0 && item.quantity >= item.maxQty
+                            ? showMessage(
+                                context,
+                                context.tr('المتوفر من هذا المنتج ${item.maxQty} فقط', 'Only ${item.maxQty} available'),
+                              )
+                            : onQty(item.quantity + 1),
                       ),
                     ],
                   ),
@@ -431,9 +437,10 @@ class _CartLine extends StatelessWidget {
 }
 
 class _Stepper extends StatelessWidget {
-  const _Stepper({required this.qty, required this.busy, required this.onMinus, required this.onPlus});
+  const _Stepper({required this.qty, required this.busy, required this.onMinus, required this.onPlus, this.atMax = false});
   final int qty;
   final bool busy;
+  final bool atMax;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
 
@@ -460,7 +467,7 @@ class _Stepper extends StatelessWidget {
             width: 22,
             child: Text('$qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           ),
-          btn(Icons.add_rounded, context.tr('زِد الكمية', 'Increase quantity'), onPlus, color: C.primary),
+          btn(Icons.add_rounded, context.tr('زِد الكمية', 'Increase quantity'), onPlus, color: atMax ? C.faint : C.primary),
         ],
       ),
     );

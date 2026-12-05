@@ -123,19 +123,33 @@ class CartNotifier extends AsyncNotifier<Cart> {
   StoreApi get _api => ref.read(storeApiProvider);
 
   @override
-  Future<Cart> build() {
+  Future<Cart> build() async {
     ref.watch(langProvider);
-    return _api.cart();
+    return _fit(await _api.cart());
   }
 
   Future<void> refresh() async {
-    state = AsyncData(await _api.cart());
+    state = AsyncData(await _fit(await _api.cart()));
+  }
+
+  /// A line asking for more than the store has (e.g. a carton whose cans ran low) is brought
+  /// down to what's available, so checkout never fails on stock.
+  Future<Cart> _fit(Cart cart) async {
+    var c = cart;
+    for (final it in cart.items) {
+      if (it.maxQty > 0 && it.quantity > it.maxQty) {
+        try {
+          c = await _api.updateItem(it.key, it.maxQty);
+        } catch (_) {}
+      }
+    }
+    return c;
   }
 
   Future<void> _run(Future<Cart> Function() op) async {
     final previous = state.valueOrNull;
     try {
-      state = AsyncData(await op());
+      state = AsyncData(await _fit(await op()));
     } catch (e) {
       if (previous != null) state = AsyncData(previous);
       rethrow;

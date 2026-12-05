@@ -153,8 +153,12 @@ class CartItem {
     required this.variation,
     this.bundledBy = '',
     this.isBundle = false,
+    this.maxQty = 0,
     List<CartItem>? parts,
   }) : parts = parts ?? <CartItem>[];
+
+  /// Most the store can supply right now (0 = no limit sent).
+  final int maxQty;
   final String key;
   final int productId;
   final String name;
@@ -251,6 +255,7 @@ class Cart {
         productId: _int(m['id']),
         name: cleanText(m['name']),
         quantity: _int(m['quantity']),
+        maxQty: _int(((m['quantity_limits'] as Map?) ?? const {})['maximum']),
         image: imgs.isEmpty ? null : ((imgs.first as Map)['thumbnail'] ?? imgs.first['src']) as String?,
         lineTotal: Money.store(t['line_total'], t['currency_minor_unit'] ?? unit),
         variation: [
