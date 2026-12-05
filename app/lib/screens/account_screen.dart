@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../app_version.dart';
 import '../l10n/lang.dart';
 import '../models/models.dart';
 import '../router.dart';
@@ -232,7 +233,7 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              context.tr('دكان · نسخة تجريبية على المتجر الحقيقي', 'Dokan · test version on the live store'),
+              context.tr('دكان السعودية · الإصدار $kAppCode', 'Dokan Saudi · version $kAppCode'),
               style: const TextStyle(fontSize: 12, color: C.faint),
             ),
           ),
