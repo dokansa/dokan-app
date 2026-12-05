@@ -170,6 +170,7 @@ class Dokan_App_Admin {
 			'sent_fail'  => array( 'error', sprintf( 'ما قدرنا نرسل الإشعار العام (وصل لـ %d جهاز فقط من النسخ القديمة). تأكد من ملف Firebase.', $count ) ),
 			'push_off'   => array( 'error', 'الإشعارات غير مفعّلة: أضف ملف حساب الخدمة لـ Firebase أولاً.' ),
 			'empty'      => array( 'error', 'يرجى كتابة عنوان ونص الإشعار.' ),
+			'no_device'  => array( 'error', 'الرقم موجود، بس ما فيه جوال مربوط بالإشعارات: سجّل دخول في التطبيق بهالرقم وشغّل الإشعارات للتطبيق، وبعدها افتح التطبيق مرة.' ),
 			'test_sent'  => array( 'success', sprintf( 'تم إرسال إشعار تجريبي إلى %d جهاز.', $count ) ),
 			'no_user'    => array( 'error', 'لم يتم العثور على عميل بهذا الرقم أو لا توجد لديه أجهزة مسجلة.' ),
 			'log_clear'  => array( 'success', 'تم مسح سجل البحث.' ),
@@ -476,6 +477,12 @@ class Dokan_App_Admin {
 				<?php submit_button( 'إرسال الإشعار', 'primary', 'submit', true, Dokan_App_Push::is_configured() ? array() : array( 'disabled' => 'disabled' ) ); ?>
 			</form>
 
+			<?php
+			global $wpdb;
+			$dk_users = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} WHERE meta_key = %s", Dokan_App_Push::META_DEVICES ) ); // phpcs:ignore WordPress.DB
+			$dk_new   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value LIKE %s", Dokan_App_Push::META_DEVICES, '%"topics";b:1%' ) ); // phpcs:ignore WordPress.DB
+			?>
+			<p class="description">عملاء مسجّلين دخول وجوالاتهم مربوطة بالإشعارات: <strong><?php echo (int) $dk_users; ?></strong> (منهم <?php echo (int) $dk_new; ?> على آخر تحديث). غير المسجّلين ما ينحسبون هنا لكن يوصلهم الإشعار العام.</p>
 			<h3>إشعار تجريبي لعميل</h3>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="dokan_app_test_push">
@@ -762,8 +769,25 @@ class Dokan_App_Admin {
 		}
 		$phone = isset( $_POST['phone'] ) ? Dokan_App_Helpers::normalize_phone( sanitize_text_field( wp_unslash( $_POST['phone'] ) ) ) : '';
 		$uid   = '' !== $phone ? Dokan_App_OTP::find_user_by_phone( $phone ) : 0;
-		if ( ! $uid || empty( Dokan_App_Push::devices( $uid ) ) ) {
+		if ( $uid && empty( Dokan_App_Push::devices( $uid ) ) ) {
+			// Same phone on more than one account (e.g. a driver account): use the one that has the app.
+			global $wpdb;
+			$last9 = Dokan_App_Helpers::last9( $phone );
+			$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s", Dokan_App_Push::META_DEVICES ) ); // phpcs:ignore WordPress.DB
+			foreach ( (array) $ids as $cand ) {
+				foreach ( Dokan_App_Helpers::phone_meta_keys() as $k ) {
+					if ( Dokan_App_Helpers::last9( (string) get_user_meta( (int) $cand, $k, true ) ) === $last9 ) {
+						$uid = (int) $cand;
+						break 2;
+					}
+				}
+			}
+		}
+		if ( ! $uid ) {
 			self::back( 'no_user' );
+		}
+		if ( empty( Dokan_App_Push::devices( $uid ) ) ) {
+			self::back( 'no_device' );
 		}
 		$en = 'en' === Dokan_App_Helpers::user_lang( $uid );
 		$n  = Dokan_App_Push::send_to_user( $uid, $en ? 'Test notification' : 'إشعار تجريبي', $en ? 'This is a test notification from Dokan 🐾' : 'هذا إشعار تجريبي من متجر دكان 🐾', array( 'type' => 'promo' ) );
