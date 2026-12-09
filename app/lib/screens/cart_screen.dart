@@ -308,6 +308,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     ),
                   ],
                   const SizedBox(height: 14),
+                  _CouponBox(cart: cart),
+                  const SizedBox(height: 14),
                   _StepTitle(icon: Icons.receipt_long_outlined, text: context.tr('ملخص الطلب', 'Order summary')),
                   _SummaryCard(cart: cart),
                   if (user != null) const PolicyConsentLine(),
@@ -471,6 +473,97 @@ class _Stepper extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Discount code: type it, apply it, remove it.
+class _CouponBox extends ConsumerStatefulWidget {
+  const _CouponBox({required this.cart});
+  final Cart cart;
+
+  @override
+  ConsumerState<_CouponBox> createState() => _CouponBoxState();
+}
+
+class _CouponBoxState extends ConsumerState<_CouponBox> {
+  final _code = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _apply() async {
+    final code = _code.text.trim();
+    if (code.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      await ref.read(cartProvider.notifier).applyCoupon(code);
+      _code.clear();
+      if (mounted) showMessage(context, context.tr('تم تطبيق كود الخصم ✅', 'Discount code applied ✅'));
+    } catch (e) {
+      if (mounted) showMessage(context, e, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(String code) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(cartProvider.notifier).removeCoupon(code);
+    } catch (e) {
+      if (mounted) showMessage(context, e, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _code,
+            enabled: !_busy,
+            textInputAction: TextInputAction.done,
+            textCapitalization: TextCapitalization.none,
+            autocorrect: false,
+            onSubmitted: (_) => _apply(),
+            decoration: InputDecoration(
+              hintText: context.tr('عندك كود خصم؟', 'Have a discount code?'),
+              prefixIcon: const Icon(Icons.local_offer_outlined),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        SizedBox(
+          height: 48,
+          child: FilledButton(
+            onPressed: _busy ? null : _apply,
+            child: _busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(context.tr('طبّق', 'Apply')),
+          ),
+        ),
+      ]),
+      if (widget.cart.coupons.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final c in widget.cart.coupons)
+            InputChip(
+              avatar: const Icon(Icons.check_circle_rounded, size: 16, color: C.success),
+              label: Text(c.toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w700)),
+              deleteIcon: const Icon(Icons.close_rounded, size: 16),
+              onDeleted: _busy ? null : () => _remove(c),
+            ),
+        ]),
+      ],
+    ]);
   }
 }
 

@@ -205,8 +205,11 @@ class Cart {
     required this.shippingAddress,
     required this.billingAddress,
     required this.errors,
+    this.coupons = const [],
   });
 
+  /// Discount codes applied to the cart.
+  final List<String> coupons;
   final List<CartItem> items;
   final int itemsCount;
   final Money subtotal;
@@ -321,6 +324,7 @@ class Cart {
       shippingAddress: Map<String, dynamic>.from((j['shipping_address'] as Map?) ?? const {}),
       billingAddress: Map<String, dynamic>.from((j['billing_address'] as Map?) ?? const {}),
       errors: [for (final e in (j['errors'] as List? ?? const [])) cleanText((e as Map)['message'])],
+      coupons: [for (final c in (j['coupons'] as List? ?? const [])) '${(c as Map)['code'] ?? ''}'].where((c) => c.isNotEmpty).toList(),
     );
   }
 }

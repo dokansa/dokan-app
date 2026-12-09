@@ -76,6 +76,10 @@ class StoreApi {
   Future<Cart> updateItem(String key, int quantity) async =>
       _cart(await _c.post('$_b/cart/update-item', body: {'key': key, 'quantity': quantity}));
 
+  Future<Cart> applyCoupon(String code) async => _cart(await _c.post('$_b/cart/apply-coupon', body: {'code': code}));
+
+  Future<Cart> removeCoupon(String code) async => _cart(await _c.post('$_b/cart/remove-coupon', body: {'code': code}));
+
   Future<Cart> removeItem(String key) async => _cart(await _c.post('$_b/cart/remove-item', body: {'key': key}));
 
   Future<Cart> updateCustomer(Map<String, dynamic> billing, Map<String, dynamic> shipping) async => _cart(

@@ -164,6 +164,10 @@ class CartNotifier extends AsyncNotifier<Cart> {
 
   Future<void> remove(String key) => _run(() => _api.removeItem(key));
 
+  Future<void> applyCoupon(String code) => _run(() => _api.applyCoupon(code));
+
+  Future<void> removeCoupon(String code) => _run(() => _api.removeCoupon(code));
+
   Future<void> updateAddress(Map<String, dynamic> billing, Map<String, dynamic> shipping) =>
       _run(() => _api.updateCustomer(billing, shipping));
 
