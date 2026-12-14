@@ -55,7 +55,8 @@ void main() {
     await shot('2_categories');
 
     // A well-known product with a clean photo.
-    final (found, _) = await store.products(search: 'رويال كانين', perPage: 10);
+    var (found, _) = await store.products(search: lang == 'ar' ? 'رويال كانين' : 'Royal Canin', perPage: 10);
+    if (found.isEmpty) (found, _) = await store.products(perPage: 10);
     final product = found.firstWhere((p) => p.images.isNotEmpty, orElse: () => found.first);
     router.push('/product/${product.id}');
     await settle(10);
