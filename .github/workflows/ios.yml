@@ -5,6 +5,9 @@ name: iOS build (TestFlight)
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: "macOS runner label"
+        default: "macos-26"
       version:
         description: "version name"
         default: "6.0.0"
@@ -18,7 +21,7 @@ permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-26
+    runs-on: ${{ github.event.inputs.runner || 'macos-26' }}
     timeout-minutes: 90
     defaults:
       run:
