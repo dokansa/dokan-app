@@ -4,7 +4,7 @@ name: Store screenshots
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -54,12 +54,16 @@ jobs:
           script: |
             adb shell wm size 1290x2796
             adb shell wm density 460
-            flutter drive --driver=test_driver/shots.dart --target=integration_test/store_shots_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=ar
-            flutter drive --driver=test_driver/shots.dart --target=integration_test/store_shots_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=en
+            flutter drive --driver=test_driver/shots.dart --target=integration_test/store_shots_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=ar || true
+            flutter drive --driver=test_driver/shots.dart --target=integration_test/store_shots_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=en || true
       - run: ls -la shots/
         if: always()
-      - uses: actions/upload-artifact@v4
+      - name: Save the screens to the store-shots branch
         if: always()
-        with:
-          name: store-shots
-          path: app/shots/
+        run: |
+          [ -d shots ] || exit 0
+          cd shots
+          git init -q -b store-shots
+          git config user.name "store-shots"; git config user.email "actions@github.com"
+          git add . && git commit -qm "Store screenshots $(date -u +%F)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-shots

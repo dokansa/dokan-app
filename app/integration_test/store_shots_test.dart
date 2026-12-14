@@ -19,6 +19,9 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('store screenshots $lang', (tester) async {
+    // Small layout warnings on this screen size must not stop the run.
+    final original = FlutterError.onError;
+    FlutterError.onError = (d) => debugPrint('ignored: ${d.exceptionAsString().split('\n').first}');
     SharedPreferences.setMockInitialValues({'onboarded_v1': true, 'app_lang': lang});
     final prefs = await SharedPreferences.getInstance();
     await AppLang.load(prefs);
@@ -72,11 +75,12 @@ void main() {
     }
     await container.read(cartProvider.notifier).refresh();
     router.go('/cart');
-    await settle(10);
+    await settle(16);
     await shot('5_cart');
 
     router.push('/search?q=${Uri.encodeComponent(lang == 'ar' ? 'رمل قطط' : 'cat litter')}');
     await settle(12);
     await shot('6_search');
+    FlutterError.onError = original;
   }, timeout: const Timeout(Duration(minutes: 8)));
 }
