@@ -282,7 +282,54 @@ def status():
         print('shots', l['attributes']['locale'], [(x['attributes']['screenshotDisplayType']) for x in sets.get('data', [])])
 
 
-COMMANDS = {'setup': setup, 'metadata': metadata, 'review': review, 'status': status}
+def shots():
+    """Replace the 6.9" iPhone screenshots of each language with store/screenshots/<lang>_<n>.png."""
+    import hashlib, glob
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    vid = current_version(aid)['id']
+    s, j = call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')
+    locs = {l['attributes']['locale']: l['id'] for l in j.get('data', [])}
+    for loc, prefix in (('ar-SA', 'ar'), ('en-US', 'en')):
+        lid = locs.get(loc)
+        if not lid:
+            print('no localization', loc); continue
+        s, j = call('GET', f'/appStoreVersionLocalizations/{lid}/appScreenshotSets')
+        sets = {x['attributes']['screenshotDisplayType']: x['id'] for x in j.get('data', [])}
+        sid = sets.get('APP_IPHONE_67')
+        if not sid:
+            s, j = call('POST', '/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'},
+                'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': lid}}}}})
+            ok(s, j, 'set ' + loc)
+            sid = j['data']['id']
+        s, j = call('GET', f'/appScreenshotSets/{sid}/appScreenshots')
+        for old in j.get('data', []):
+            call('DELETE', f'/appScreenshots/{old["id"]}')
+        for path in sorted(glob.glob(f'store/screenshots/{prefix}_*.png')):
+            data = open(path, 'rb').read()
+            name = os.path.basename(path)
+            s, j = call('POST', '/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': name, 'fileSize': len(data)},
+                'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': sid}}}}})
+            if s >= 300:
+                ok(s, j, 'reserve ' + name); continue
+            shot_id = j['data']['id']
+            for op in j['data']['attributes']['uploadOperations']:
+                part = data[op['offset']:op['offset'] + op['length']]
+                req = urllib.request.Request(op['url'], method=op['method'], data=part,
+                                             headers={h['name']: h['value'] for h in op['requestHeaders']})
+                urllib.request.urlopen(req).read()
+            s, j = call('PATCH', f'/appScreenshots/{shot_id}', {'data': {'type': 'appScreenshots', 'id': shot_id, 'attributes': {
+                'uploaded': True, 'sourceFileChecksum': hashlib.md5(data).hexdigest()}}})
+            ok(s, j, f'{loc} {name}')
+    time.sleep(20)
+    for loc, lid in locs.items():
+        s, j = call('GET', f'/appStoreVersionLocalizations/{lid}/appScreenshotSets')
+        for x in j.get('data', []):
+            s2, j2 = call('GET', f'/appScreenshotSets/{x["id"]}/appScreenshots')
+            print(loc, x['attributes']['screenshotDisplayType'], [y['attributes'].get('assetDeliveryState', {}).get('state') for y in j2.get('data', [])])
+
+
+COMMANDS = {'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots}
 
 
 if __name__ == '__main__':
