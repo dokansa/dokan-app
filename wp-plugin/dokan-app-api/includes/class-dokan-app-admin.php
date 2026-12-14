@@ -204,6 +204,12 @@ class Dokan_App_Admin {
 			}
 			?>
 
+			<div class="notice notice-info inline" style="padding:8px 12px">
+				<strong>حساب مراجعة أبل وجوجل:</strong>
+				الجوال <code id="dokan-review-phone">0500000001</code>
+				الرمز <code id="dokan-review-code"><?php echo esc_html( Dokan_App_OTP::review_code() ); ?></code>
+				— لا تُرسل له رسائل، ويُستخدم فقط لمراجعي المتاجر.
+			</div>
 			<p>رابط واجهة التطبيق: <code><?php echo esc_html( rest_url( DOKAN_APP_NS ) ); ?></code></p>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

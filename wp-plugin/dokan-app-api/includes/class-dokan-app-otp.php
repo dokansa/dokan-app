@@ -44,6 +44,37 @@ class Dokan_App_OTP {
 	 */
 	const TEST_CODE = '123456';
 
+	/** Number used only by Apple / Google app reviewers (05 0000 0001). No message is ever sent to it. */
+	const REVIEW_PHONE = '966500000001';
+
+	/**
+	 * The fixed code for the reviewer number (stored in the database, never in code).
+	 *
+	 * @return string
+	 */
+	public static function review_code() {
+		$c = (string) get_option( 'dokan_app_review_code', '' );
+		if ( ! preg_match( '/^\d{6}$/', $c ) ) {
+			$c = str_pad( (string) random_int( 100000, 999999 ), 6, '0', STR_PAD_LEFT );
+			update_option( 'dokan_app_review_code', $c, false );
+		}
+		return $c;
+	}
+
+	/**
+	 * True for the reviewer number, unless a real customer already owns it.
+	 *
+	 * @param string $phone Normalised phone.
+	 * @return bool
+	 */
+	private static function is_review_phone( $phone ) {
+		if ( self::REVIEW_PHONE !== $phone ) {
+			return false;
+		}
+		$uid = self::find_user_by_phone( $phone );
+		return ! $uid || get_user_meta( $uid, '_dokan_app_review_account', true );
+	}
+
 	/**
 	 * True only on a staging / development copy, never on the live store.
 	 *
@@ -87,6 +118,23 @@ class Dokan_App_OTP {
 		$phone = Dokan_App_Helpers::normalize_phone( $raw_phone );
 		if ( '' === $phone ) {
 			return Dokan_App_Helpers::error( 'dokan_app_invalid_phone', 'رقم الجوال غير صحيح. أدخل رقمًا سعوديًا يبدأ بـ 05.', 400 );
+		}
+
+		if ( self::is_review_phone( $phone ) ) {
+			set_transient(
+				self::key( $phone, 'otp' ),
+				array(
+					'h'        => self::hash_code( $phone, self::review_code() ),
+					'attempts' => 0,
+					'exp'      => time() + self::TTL,
+				),
+				self::TTL
+			);
+			return array(
+				'ok'      => true,
+				'ttl'     => self::TTL,
+				'channel' => '' !== $channel ? $channel : 'whatsapp',
+			);
 		}
 
 		// Rate limit per phone: 1 / 60 s.
@@ -190,6 +238,9 @@ class Dokan_App_OTP {
 			$user_id = self::create_customer( $phone, $name );
 			if ( is_wp_error( $user_id ) ) {
 				return $user_id;
+			}
+			if ( self::REVIEW_PHONE === $phone ) {
+				update_user_meta( $user_id, '_dokan_app_review_account', 1 );
 			}
 		}
 
