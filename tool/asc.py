@@ -5,7 +5,7 @@
 import json, os, sys, time, urllib.request, urllib.error
 import jwt  # PyJWT
 
-BUNDLE = os.environ.get('IOS_BUNDLE_ID', 'com.dokansa.myDokansa')
+BUNDLE = os.environ.get('IOS_BUNDLE_ID', 'sa.dokansa.shop')
 API = 'https://api.appstoreconnect.apple.com/v1'
 
 
