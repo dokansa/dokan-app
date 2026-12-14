@@ -544,6 +544,8 @@ class _CouponBoxState extends ConsumerState<_CouponBox> {
         SizedBox(
           height: 48,
           child: FilledButton(
+            // The theme makes buttons full width; next to the field it needs its own size.
+            style: FilledButton.styleFrom(minimumSize: const Size(84, 48), padding: const EdgeInsets.symmetric(horizontal: 18)),
             onPressed: _busy ? null : _apply,
             child: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
