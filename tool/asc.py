@@ -153,7 +153,140 @@ def metadata():
     print('DONE')
 
 
-COMMANDS = {'setup': setup, 'metadata': metadata}
+def current_version(aid):
+    s, vers = call('GET', f'/apps/{aid}/appStoreVersions?filter[platform]=IOS')
+    return [x for x in vers['data'] if x['attributes']['appStoreState'] in
+            ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED')][0]
+
+
+REVIEW_NOTES = """Dokan Saudi is the official app of our pet-supplies store in Riyadh, Saudi Arabia (dokansa.com). Customers browse cat and dog food and supplies, add them to the cart and order for home delivery inside Saudi Arabia.
+
+SIGN IN: customers sign in with their mobile number and a one-time code sent by WhatsApp. For review, use the test number in the Sign-In Information above (0500000001) and the 6-digit code given as the password. No message is sent to that number; the code is fixed.
+
+Browsing, cart and checkout also work without signing in (guest checkout).
+
+PAYMENTS: the app sells physical goods only. Payment (mada, Visa/Mastercard, Apple Pay, Tabby, Tamara) is processed by the licensed payment gateway on our website. You do not need to complete a payment to review the app.
+
+ACCOUNT DELETION: Account tab > Delete account.
+
+LOCATION is used only once, when the customer taps the button to fill in the delivery address. CAMERA / PHOTOS are used only for search-by-photo and for attaching a photo to a complaint.
+
+The app is in Arabic by default; English can be selected from the Account tab (Language)."""
+
+
+def review():
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    vid = current_version(aid)['id']
+
+    # 1) App Review contact + sign-in info.
+    attrs = {'contactFirstName': 'Yossef', 'contactLastName': 'Mamdouh', 'contactPhone': '+966557313533',
+             'contactEmail': 'info@alttanin.com', 'demoAccountRequired': True, 'demoAccountName': '0500000001',
+             'notes': REVIEW_NOTES}
+    if os.environ.get('REVIEW_CODE'):
+        attrs['demoAccountPassword'] = os.environ['REVIEW_CODE']
+    s, j = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail')
+    rid = (j.get('data') or {}).get('id')
+    if rid:
+        s, j = call('PATCH', f'/appStoreReviewDetails/{rid}', {'data': {'type': 'appStoreReviewDetails', 'id': rid, 'attributes': attrs}})
+    else:
+        s, j = call('POST', '/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': attrs,
+            'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+    ok(s, j, 'review details')
+
+    # 2) Age rating: a shop with no objectionable content -> every item "none".
+    s, infos = call('GET', f'/apps/{aid}/appInfos')
+    iid = [i for i in infos['data'] if i['attributes'].get('appStoreState') != 'READY_FOR_SALE'][0]['id']
+    s, j = call('GET', f'/appInfos/{iid}/ageRatingDeclaration')
+    ar = j.get('data') or {}
+    if ar:
+        a = {}
+        for k, v in (ar.get('attributes') or {}).items():
+            if k in ('kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl'):
+                continue
+            if isinstance(v, bool) or v is None and k.startswith(('is', 'unrestricted', 'lootBox', 'gambling', 'advertising',
+                    'ageAssurance', 'healthOrWellness', 'messaging', 'parental', 'userGenerated')):
+                a[k] = False
+            elif isinstance(v, str) or v is None:
+                a[k] = 'NONE'
+        s, j2 = call('PATCH', f'/ageRatingDeclarations/{ar["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': a}})
+        if s >= 300:  # retry field by field so one unknown key does not block the rest
+            print('age rating bulk', s, json.dumps(j2)[:400])
+            for k, v in a.items():
+                s3, j3 = call('PATCH', f'/ageRatingDeclarations/{ar["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': {k: v}}})
+                if s3 >= 300:
+                    print('  age', k, v, s3, json.dumps(j3)[:200])
+        else:
+            ok(s, j2, 'age rating')
+    else:
+        print('age rating: none found', s, json.dumps(j)[:300])
+
+    # 3) Content rights.
+    s, j = call('PATCH', f'/apps/{aid}', {'data': {'type': 'apps', 'id': aid, 'attributes': {
+        'contentRightsDeclaration': 'DOES_NOT_USE_THIRD_PARTY_CONTENT'}}})
+    ok(s, j, 'content rights')
+
+    # 4) Price: free.
+    s, j = call('GET', f'/apps/{aid}/appPricePoints?filter[territory]=SAU&limit=5')
+    free = [p['id'] for p in j.get('data', []) if float(p['attributes'].get('customerPrice') or 0) == 0]
+    if free:
+        s, j = call('POST', '/appPriceSchedules', {'data': {'type': 'appPriceSchedules', 'relationships': {
+            'app': {'data': {'type': 'apps', 'id': aid}},
+            'baseTerritory': {'data': {'type': 'territories', 'id': 'SAU'}},
+            'manualPrices': {'data': [{'type': 'appPrices', 'id': '${p0}'}]}}},
+            'included': [{'type': 'appPrices', 'id': '${p0}', 'attributes': {'startDate': None},
+                          'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free[0]}}}}]})
+        ok(s, j, 'price free')
+    else:
+        print('no free price point', s, json.dumps(j)[:300])
+
+    # 5) Availability: Saudi Arabia (where the store delivers).
+    req = urllib.request.Request(API.replace('/v1', '/v2') + '/appAvailabilities', method='POST', headers={
+        'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'}, data=json.dumps({'data': {
+            'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': aid}},
+                              'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${sau}'}]}}},
+            'included': [{'type': 'territoryAvailabilities', 'id': '${sau}', 'attributes': {'available': True},
+                          'relationships': {'territory': {'data': {'type': 'territories', 'id': 'SAU'}}}}]}).encode())
+    try:
+        with urllib.request.urlopen(req) as r:
+            print('availability', r.status)
+    except urllib.error.HTTPError as e:
+        print('availability', e.code, e.read()[:400])
+
+    # 6) Attach the newest processed build of this version.
+    vname = os.environ.get('VNAME', '6.0.0')
+    s, j = call('GET', f'/builds?filter[app]={aid}&filter[preReleaseVersion.version]={vname}&sort=-uploadedDate&limit=5')
+    for b in j.get('data', []):
+        print('build', b['attributes']['version'], b['attributes']['processingState'])
+    valid = [b for b in j.get('data', []) if b['attributes']['processingState'] == 'VALID']
+    if valid:
+        b = valid[0]
+        if b['attributes'].get('usesNonExemptEncryption') is None:
+            call('PATCH', f'/builds/{b["id"]}', {'data': {'type': 'builds', 'id': b['id'], 'attributes': {'usesNonExemptEncryption': False}}})
+        s, j = call('PATCH', f'/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': b['id']}})
+        ok(s, j, 'attach build ' + b['attributes']['version'])
+    print('DONE')
+
+
+def status():
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    v = current_version(aid)
+    vid = v['id']
+    print('version', v['attributes'])
+    s, j = call('GET', f'/appStoreVersions/{vid}/build')
+    print('attached build', (j.get('data') or {}).get('attributes', {}).get('version'))
+    s, j = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail')
+    a = (j.get('data') or {}).get('attributes', {})
+    print('review', {k: (v if k != 'demoAccountPassword' else bool(v)) for k, v in a.items() if k != 'notes'})
+    s, j = call('GET', f'/appStoreVersions/{vid}/appStoreVersionLocalizations')
+    for l in j.get('data', []):
+        s2, sets = call('GET', f'/appStoreVersionLocalizations/{l["id"]}/appScreenshotSets')
+        print('shots', l['attributes']['locale'], [(x['attributes']['screenshotDisplayType']) for x in sets.get('data', [])])
+
+
+COMMANDS = {'setup': setup, 'metadata': metadata, 'review': review, 'status': status}
 
 
 if __name__ == '__main__':
