@@ -96,7 +96,7 @@ jobs:
             shorebird patch android --release-version="$VNAME+$VCODE" --allow-asset-diffs -- $DEFINES 2>&1 | tee build.log
             exit $?
           elif [ -n "$SHOREBIRD_TOKEN" ]; then
-            shorebird release android --artifact=aab -- $DEFINES 2>&1 | tee build.log
+            shorebird release android --artifact=aab --flutter-version=3.47.9 -- $DEFINES 2>&1 | tee build.log
           else
             flutter build appbundle --release $DEFINES 2>&1 | tee build.log
           fi || { { grep -A25 "What went wrong" build.log; grep -E "^e: |error:|FAILURE" build.log; grep -v '^\s*$' build.log | tail -8; } | head -60 | sed 's/^/::error title=build::/'; exit 1; }
