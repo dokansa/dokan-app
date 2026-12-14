@@ -16,4 +16,14 @@ class FirebaseConfig {
     projectId: 'dokansa-99b5b',
     storageBucket: 'dokansa-99b5b.firebasestorage.app',
   );
+
+  /// iPhone app sa.dokansa.shop.
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyCFn76ImQJ4h6_Db2I1k_7Cjf4avX96Ax4',
+    appId: '1:917838520906:ios:c61b0e3a5637dd9833fcb3',
+    messagingSenderId: '917838520906',
+    projectId: 'dokansa-99b5b',
+    storageBucket: 'dokansa-99b5b.firebasestorage.app',
+    iosBundleId: 'sa.dokansa.shop',
+  );
 }

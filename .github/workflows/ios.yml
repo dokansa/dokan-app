@@ -1,0 +1,137 @@
+# iPhone build of the live app (sa.dokansa.shop), connected to dokansa.com.
+# Builds on a Mac runner, registers the release with Shorebird (over-the-air updates later),
+# signs it in the cloud with the App Store Connect API key, and uploads it to TestFlight.
+name: iOS build (TestFlight)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "version name"
+        default: "6.0.0"
+      mode:
+        description: "release = new build to TestFlight; patch = over-the-air update to the release below"
+        default: "release"
+      release_version:
+        description: "patch only: the release to patch, e.g. 6.0.0+3"
+        default: ""
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    env:
+      STORE_URL: https://dokansa.com
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+      BUNDLE_ID: sa.dokansa.shop
+      TEAM_ID: 4VGU73Z5H3
+      VNAME: ${{ github.event.inputs.version }}
+      VCODE: ${{ github.run_number }}
+      MODE: ${{ github.event.inputs.mode }}
+      RELEASE_VERSION: ${{ github.event.inputs.release_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+      - name: App Store Connect key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          echo "ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" >> $GITHUB_ENV
+      - name: iOS project
+        run: |
+          flutter create --org sa.dokansa --project-name dokan_app --platforms ios .
+          rm -rf test
+          flutter pub get
+          PBX=ios/Runner.xcodeproj/project.pbxproj
+          # App ID, team and automatic signing for the app target.
+          perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = sa\.dokansa\.dokanApp;/PRODUCT_BUNDLE_IDENTIFIER = sa.dokansa.shop;\n\t\t\t\tDEVELOPMENT_TEAM = 4VGU73Z5H3;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner\/Runner.entitlements;/g' $PBX
+          perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' $PBX
+          grep -c "sa.dokansa.shop" $PBX
+          cat > ios/Runner/Runner.entitlements <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+          	<key>aps-environment</key>
+          	<string>production</string>
+          </dict>
+          </plist>
+          XML
+          sed -i '' 's/^          //' ios/Runner/Runner.entitlements
+          P=ios/Runner/Info.plist
+          B=/usr/libexec/PlistBuddy
+          $B -c "Set :CFBundleDisplayName دكان" $P || $B -c "Add :CFBundleDisplayName string دكان" $P
+          $B -c "Set :CFBundleName دكان" $P || true
+          $B -c "Set :CFBundleDevelopmentRegion ar" $P || $B -c "Add :CFBundleDevelopmentRegion string ar" $P
+          $B -c "Add :CFBundleLocalizations array" $P || true
+          $B -c "Add :CFBundleLocalizations:0 string ar" $P || true
+          $B -c "Add :CFBundleLocalizations:1 string en" $P || true
+          $B -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          $B -c "Add :NSLocationWhenInUseUsageDescription string نستخدم موقعك لتعبئة عنوان التوصيل فقط / We use your location only to fill in your delivery address" $P || true
+          $B -c "Add :NSCameraUsageDescription string نستخدم الكاميرا لتصوير المنتج والبحث عنه أو لإرفاق صورة مع الشكوى / The camera is used to search by photo or attach a photo to a complaint" $P || true
+          $B -c "Add :NSPhotoLibraryUsageDescription string نستخدم صورك فقط لما تختار صورة للبحث أو للشكوى / Photos are used only when you pick one to search or attach" $P || true
+          $B -c "Add :UIBackgroundModes array" $P || true
+          $B -c "Add :UIBackgroundModes:0 string remote-notification" $P || true
+          $B -c "Add :FirebaseAppDelegateProxyEnabled bool true" $P || true
+          $B -c "Add :LSApplicationQueriesSchemes array" $P || true
+          for s in whatsapp https http tel mailto; do $B -c "Add :LSApplicationQueriesSchemes:0 string $s" $P || true; done
+          sed -i '' "s/^# platform :ios.*/platform :ios, '15.5'/; s/^platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+          grep -n "platform :ios" ios/Podfile
+          dart run flutter_launcher_icons
+      - name: Build (Shorebird release, unsigned archive)
+        if: env.MODE != 'patch'
+        run: |
+          DEFINES="--dart-define=STORE_URL=$STORE_URL"
+          shorebird release ios --no-codesign --no-confirm -- --build-name="$VNAME" --build-number="$VCODE" $DEFINES 2>&1 | tee build.log
+          ls -la build/ios/archive/
+      - name: Sign and upload to TestFlight
+        if: env.MODE != 'patch'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          cat > ExportOptions.plist <<XML
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          XML
+          xcodebuild -exportArchive \
+            -archivePath build/ios/archive/Runner.xcarchive \
+            -exportOptionsPlist ExportOptions.plist \
+            -exportPath build/ios/export \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee export.log | tail -60
+          grep -q "EXPORT SUCCEEDED\|Upload succeeded\|Uploaded" export.log
+          echo "Uploaded $VNAME ($VCODE) to App Store Connect"
+      - name: Over-the-air patch
+        if: env.MODE == 'patch'
+        run: |
+          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs -- --dart-define=STORE_URL=$STORE_URL 2>&1 | tee build.log
+      - name: Clean up key
+        if: always()
+        run: rm -rf ~/.appstoreconnect

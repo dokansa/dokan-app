@@ -19,8 +19,9 @@ class PushService {
 
   static Future<void> init(ProviderContainer container) async {
     try {
-      if (!Platform.isAndroid) {
-        // iOS needs its own Firebase app registration (GoogleService-Info.plist) first.
+      if (Platform.isIOS) {
+        await Firebase.initializeApp(options: FirebaseConfig.ios);
+      } else if (!Platform.isAndroid) {
         await Firebase.initializeApp();
       } else {
         await Firebase.initializeApp(options: FirebaseConfig.android);
