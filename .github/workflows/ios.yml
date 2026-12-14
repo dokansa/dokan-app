@@ -84,6 +84,7 @@ jobs:
           $B -c "Add :CFBundleLocalizations:1 string en" $P || true
           $B -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
           $B -c "Add :NSLocationWhenInUseUsageDescription string نستخدم موقعك لتعبئة عنوان التوصيل فقط / We use your location only to fill in your delivery address" $P || true
+          $B -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string نستخدم موقعك لتعبئة عنوان التوصيل فقط، ولا نتابعه في الخلفية / We use your location only to fill in your delivery address, never in the background" $P || true
           $B -c "Add :NSCameraUsageDescription string نستخدم الكاميرا لتصوير المنتج والبحث عنه أو لإرفاق صورة مع الشكوى / The camera is used to search by photo or attach a photo to a complaint" $P || true
           $B -c "Add :NSPhotoLibraryUsageDescription string نستخدم صورك فقط لما تختار صورة للبحث أو للشكوى / Photos are used only when you pick one to search or attach" $P || true
           $B -c "Add :UIBackgroundModes array" $P || true
