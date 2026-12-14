@@ -6,5 +6,10 @@
 const int kAppCode = 10;
 
 /// Play Store / App Store pages for the update button.
-const String kPlayStoreId = 'com.dokansa.myDokansa';
+/// Package of the Play build this app was built as (set by the Play workflow).
+/// The current Play app is sa.dokansa.shop; com.dokansa.myDokansa is the old one being retired.
+const String kPlayPackage = String.fromEnvironment('PLAY_PACKAGE', defaultValue: 'sa.dokansa.shop');
+
+/// Where the update button sends Android users: always the current Play app.
+const String kPlayStoreId = 'sa.dokansa.shop';
 const String kAppStoreUrl = String.fromEnvironment('APP_STORE_URL');

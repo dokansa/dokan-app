@@ -90,7 +90,7 @@ jobs:
       - name: Build app bundle
         run: |
           set -o pipefail
-          DEFINES="--dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_APP_ID=$FB_APP_ID"
+          DEFINES="--dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_APP_ID=$FB_APP_ID --dart-define=PLAY_PACKAGE=$PKG"
           perl -pi -e "s/^version: .*/version: $VNAME+$VCODE/" pubspec.yaml
           if [ "$MODE" = "patch" ]; then
             shorebird patch android --release-version="$VNAME+$VCODE" --allow-asset-diffs -- $DEFINES 2>&1 | tee build.log
