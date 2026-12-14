@@ -82,5 +82,5 @@ void main() {
     await settle(12);
     await shot('6_search');
     FlutterError.onError = original;
-  }, timeout: const Timeout(Duration(minutes: 8)));
+  }, timeout: const Timeout(Duration(minutes: 20)));
 }

@@ -66,4 +66,4 @@ jobs:
           git init -q -b store-shots
           git config user.name "store-shots"; git config user.email "actions@github.com"
           git add . && git commit -qm "Store screenshots $(date -u +%F)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-shots
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-shots && break; sleep 20; done
