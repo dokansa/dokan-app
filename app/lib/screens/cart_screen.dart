@@ -390,10 +390,13 @@ class _CartLine extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: SizedBox(
-              height: 84,
+            // At least as tall as the photo, and taller when the name + bundle line need it.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 84),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(item.name,
                       maxLines: 2,
@@ -410,7 +413,7 @@ class _CartLine extends StatelessWidget {
                     )
                   else if (item.variation.isNotEmpty)
                     Text(item.variation, maxLines: 1, style: const TextStyle(fontSize: 12, color: C.muted)),
-                  const Spacer(),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(child: Text(item.lineTotal.label, style: display(15, weight: FontWeight.w700))),

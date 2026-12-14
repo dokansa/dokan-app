@@ -231,9 +231,14 @@ class _TileGrid extends StatelessWidget {
               onTap: () => onTap(c),
               child: Column(
                 children: [
-                  AspectRatio(
-                    aspectRatio: 1,
-                    child: NetImage(c.image ?? fallbackImage, tint: C.tints[(c.id + i) % C.tints.length], radius: 16, padding: 6),
+                  // The image takes whatever height is left, so the label never overflows on wide phones.
+                  Expanded(
+                    child: Center(
+                      child: AspectRatio(
+                        aspectRatio: 1,
+                        child: NetImage(c.image ?? fallbackImage, tint: C.tints[(c.id + i) % C.tints.length], radius: 16, padding: 6),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
