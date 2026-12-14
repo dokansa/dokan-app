@@ -1,0 +1,65 @@
+# Real app screens for the App Store listing (Arabic + English), at iPhone 6.9" size (1290 x 2796).
+# Runs the app on an Android emulator connected to dokansa.com and saves each screen.
+name: Store screenshots
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Android project
+        run: |
+          flutter create --org sa.dokansa --project-name dokan_app --platforms android .
+          rm -rf test
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
+            perl -0pi -e 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          GRADLE=$(ls android/app/build.gradle* | head -1)
+          perl -pi -e 's/minSdk(Version)?\s*=?\s*flutter\.minSdkVersion/minSdk = 23/' "$GRADLE"
+          bash android_compile_sdk_fix.sh
+          flutter pub add --dev integration_test --sdk=flutter
+          flutter pub add --dev flutter_driver --sdk=flutter
+          flutter pub get
+      - name: Run app and capture screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7_pro
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1290x2796
+          working-directory: app
+          script: |
+            adb shell wm size 1290x2796
+            adb shell wm density 460
+            flutter drive --driver=test_driver/shots.dart --target=integration_test/store_shots_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=ar
+            flutter drive --driver=test_driver/shots.dart --target=integration_test/store_shots_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=en
+      - run: ls -la shots/
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-shots
+          path: app/shots/
