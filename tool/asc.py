@@ -180,7 +180,7 @@ def review():
     vid = current_version(aid)['id']
 
     # 1) App Review contact + sign-in info.
-    attrs = {'contactFirstName': 'Yossef', 'contactLastName': 'Mamdouh', 'contactPhone': '+966557313533',
+    attrs = {'contactFirstName': 'Yossef', 'contactLastName': 'Mamdouh', 'contactPhone': '+966564986755',
              'contactEmail': 'info@alttanin.com', 'demoAccountRequired': True, 'demoAccountName': '0500000001',
              'notes': REVIEW_NOTES}
     if os.environ.get('REVIEW_CODE'):
@@ -251,6 +251,8 @@ def review():
         print('availability missing', s, json.dumps(j)[:300])
 
     # 6) Attach the newest processed build of this version.
+    if os.environ.get('NO_ATTACH'):
+        print('DONE'); return
     vname = os.environ.get('VNAME', '6.0.0')
     s, j = call('GET', f'/builds?filter[app]={aid}&filter[preReleaseVersion.version]={vname}&sort=-uploadedDate&limit=5')
     for b in j.get('data', []):
