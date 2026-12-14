@@ -93,7 +93,8 @@ jobs:
           for s in whatsapp https http tel mailto; do $B -c "Add :LSApplicationQueriesSchemes:0 string $s" $P || true; done
           sed -i '' "s/^# platform :ios.*/platform :ios, '15.5'/; s/^platform :ios.*/platform :ios, '15.5'/" ios/Podfile
           grep -n "platform :ios" ios/Podfile
-          dart run flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  android: false\n  ios: true\n  image_path: assets/icon.png\n  remove_alpha_ios: true\n' > icons_ios.yaml
+          dart run flutter_launcher_icons -f icons_ios.yaml
       - name: Build (Shorebird release, unsigned archive)
         if: env.MODE != 'patch'
         run: |
