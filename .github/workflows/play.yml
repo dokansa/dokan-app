@@ -1,4 +1,4 @@
-# Google Play build of the live app (com.dokansa.myDokansa), connected to dokansa.com.
+# Google Play build of the live app (new: sa.dokansa.shop; old: com.dokansa.myDokansa), connected to dokansa.com.
 # Produces an UNSIGNED-for-Play app bundle (debug-signed); it is signed with the upload key
 # outside this public repo, then uploaded to Play Console.
 name: Google Play build
@@ -17,6 +17,12 @@ on:
       pin_date:
         description: "patch only: plugin versions as of the store release build (UTC)"
         default: "2026-10-31T21:30:00Z"
+      package:
+        description: "Android package: sa.dokansa.shop (new app) or com.dokansa.myDokansa (old app)"
+        default: "com.dokansa.myDokansa"
+      firebase_app_id:
+        description: "Firebase Android app id for that package (empty = old app's id)"
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -33,6 +39,8 @@ jobs:
       VCODE: ${{ github.event.inputs.build }}
       MODE: ${{ github.event.inputs.mode }}
       PIN_DATE: ${{ github.event.inputs.pin_date }}
+      PKG: ${{ github.event.inputs.package || 'com.dokansa.myDokansa' }}
+      FB_APP_ID: ${{ github.event.inputs.firebase_app_id || '1:917838520906:android:520d4ce1cb0515ce33fcb3' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -62,7 +70,7 @@ jobs:
           GRADLE=$(ls android/app/build.gradle* | head -1)
           perl -pi -e 's/minSdk(Version)?\s*=?\s*flutter\.minSdkVersion/minSdk = 23/' "$GRADLE"
           perl -pi -e 's/targetSdk(Version)?\s*=?\s*flutter\.targetSdkVersion/targetSdk = 36/' "$GRADLE"
-          perl -pi -e 's/applicationId\s*=?\s*"[^"]+"/applicationId = "com.dokansa.myDokansa"/' "$GRADLE"
+          perl -pi -e 's/applicationId\s*=?\s*"[^"]+"/applicationId = "$ENV{PKG}"/' "$GRADLE"
           bash android_compile_sdk_fix.sh
           for s in chinese devanagari japanese korean; do echo "-dontwarn com.google.mlkit.vision.text.$s.**" >> android/app/proguard-rules.pro; done
           grep -q "proguard-rules.pro" "$GRADLE" || perl -0pi -e 's/(release\s*\{)/$1\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")/' "$GRADLE"
@@ -82,7 +90,7 @@ jobs:
       - name: Build app bundle
         run: |
           set -o pipefail
-          DEFINES="--dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_APP_ID=1:917838520906:android:520d4ce1cb0515ce33fcb3"
+          DEFINES="--dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_APP_ID=$FB_APP_ID"
           perl -pi -e "s/^version: .*/version: $VNAME+$VCODE/" pubspec.yaml
           if [ "$MODE" = "patch" ]; then
             shorebird patch android --release-version="$VNAME+$VCODE" --allow-asset-diffs -- $DEFINES 2>&1 | tee build.log
@@ -93,11 +101,24 @@ jobs:
             flutter build appbundle --release $DEFINES 2>&1 | tee build.log
           fi || { { grep -A25 "What went wrong" build.log; grep -E "^e: |error:|FAILURE" build.log; grep -v '^\s*$' build.log | tail -8; } | head -60 | sed 's/^/::error title=build::/'; exit 1; }
           ls -la build/app/outputs/bundle/release/
+      - name: Sign with the upload key (secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD)
+        if: env.MODE != 'patch'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          if [ -z "$KS_B64" ] || [ -z "$KS_PW" ]; then echo "::warning::no upload key secrets - bundle stays debug-signed"; exit 0; fi
+          printf '%s' "$KS_B64" | base64 -d > /tmp/upload.jks
+          zip -q -d "$AAB" 'META-INF/*' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore /tmp/upload.jks -storepass "$KS_PW" -keypass "$KS_PW" "$AAB" upload > /dev/null
+          jarsigner -verify "$AAB" | tail -1
+          rm -f /tmp/upload.jks
       - name: Publish bundle
         if: env.MODE != 'patch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/bundle/release/app-release.aab dokan-play-$VNAME-$VCODE.aab
+          cp build/app/outputs/bundle/release/app-release.aab dokan-play-$PKG-$VNAME-$VCODE.aab
           gh release view play >/dev/null 2>&1 || gh release create play --prerelease --title "Google Play" --notes "حزم Google Play (تحتاج توقيع بمفتاح التحميل قبل الرفع)."
-          gh release upload play dokan-play-$VNAME-$VCODE.aab --clobber
+          gh release upload play dokan-play-$PKG-$VNAME-$VCODE.aab --clobber
