@@ -180,7 +180,7 @@ def review():
     vid = current_version(aid)['id']
 
     # 1) App Review contact + sign-in info.
-    attrs = {'contactFirstName': 'Yossef', 'contactLastName': 'Mamdouh', 'contactPhone': '+966564986755',
+    attrs = {'contactFirstName': 'Dokan', 'contactLastName': 'Saudi', 'contactPhone': '+966564986755',
              'contactEmail': 'info@alttanin.com', 'demoAccountRequired': True, 'demoAccountName': '0500000001',
              'notes': REVIEW_NOTES}
     if os.environ.get('REVIEW_CODE'):
