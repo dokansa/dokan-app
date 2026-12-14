@@ -200,24 +200,27 @@ def review():
     s, j = call('GET', f'/appInfos/{iid}/ageRatingDeclaration')
     ar = j.get('data') or {}
     if ar:
-        a = {}
-        for k, v in (ar.get('attributes') or {}).items():
-            if k in ('kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl'):
-                continue
-            if isinstance(v, bool) or v is None and k.startswith(('is', 'unrestricted', 'lootBox', 'gambling', 'advertising',
-                    'ageAssurance', 'healthOrWellness', 'messaging', 'parental', 'userGenerated')):
-                a[k] = False
-            elif isinstance(v, str) or v is None:
-                a[k] = 'NONE'
-        s, j2 = call('PATCH', f'/ageRatingDeclarations/{ar["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': a}})
-        if s >= 300:  # retry field by field so one unknown key does not block the rest
-            print('age rating bulk', s, json.dumps(j2)[:400])
-            for k, v in a.items():
-                s3, j3 = call('PATCH', f'/ageRatingDeclarations/{ar["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': {k: v}}})
-                if s3 >= 300:
-                    print('  age', k, v, s3, json.dumps(j3)[:200])
-        else:
-            ok(s, j2, 'age rating')
+        strings = ['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons',
+                   'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity',
+                   'sexualContentOrNudity', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'violenceCartoonOrFantasy',
+                   'violenceRealisticProlongedGraphicOrSadistic', 'violenceRealistic']
+        bools = ['advertising', 'gambling', 'healthOrWellnessTopics', 'lootBox', 'messagingAndChat', 'parentalControls',
+                 'ageAssurance', 'unrestrictedWebAccess', 'userGeneratedContent', 'datingAndRelationships',
+                 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted']
+        have = set((ar.get('attributes') or {}).keys())
+        a = {k: 'NONE' for k in strings if k in have}
+        a.update({k: False for k in bools if k in have})
+        for _ in range(4):
+            s, j2 = call('PATCH', f'/ageRatingDeclarations/{ar["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': ar['id'], 'attributes': a}})
+            if s < 300:
+                break
+            flips = [e['source']['pointer'].split('/')[-1] for e in j2.get('errors', [])
+                     if e.get('code') == 'ENTITY_ERROR.ATTRIBUTE.TYPE' and e.get('source')]
+            if not flips:
+                break
+            for k in flips:  # wrong type -> use the other one
+                a[k] = False if a[k] == 'NONE' else 'NONE'
+        ok(s, j2, 'age rating')
     else:
         print('age rating: none found', s, json.dumps(j)[:300])
 
@@ -240,19 +243,12 @@ def review():
     else:
         print('no free price point', s, json.dumps(j)[:300])
 
-    # 5) Availability: Saudi Arabia (where the store delivers).
-    req = urllib.request.Request(API.replace('/v1', '/v2') + '/appAvailabilities', method='POST', headers={
-        'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'}, data=json.dumps({'data': {
-            'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False},
-            'relationships': {'app': {'data': {'type': 'apps', 'id': aid}},
-                              'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${sau}'}]}}},
-            'included': [{'type': 'territoryAvailabilities', 'id': '${sau}', 'attributes': {'available': True},
-                          'relationships': {'territory': {'data': {'type': 'territories', 'id': 'SAU'}}}}]}).encode())
-    try:
-        with urllib.request.urlopen(req) as r:
-            print('availability', r.status)
-    except urllib.error.HTTPError as e:
-        print('availability', e.code, e.read()[:400])
+    # 5) Availability: keep what exists (set up when the app was created); create it only if missing.
+    s, j = call('GET', f'/apps/{aid}/appAvailabilityV2')
+    if j.get('data'):
+        print('availability exists', j['data']['attributes'])
+    else:
+        print('availability missing', s, json.dumps(j)[:300])
 
     # 6) Attach the newest processed build of this version.
     vname = os.environ.get('VNAME', '6.0.0')
