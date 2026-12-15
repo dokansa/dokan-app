@@ -1,0 +1,96 @@
+# Diagnose launch problems: build the app like the store build, run it on an iPhone simulator,
+# save screenshots and the device log as an artifact.
+name: iOS simulator check
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "commit or branch to test"
+        default: "main"
+jobs:
+  sim:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+      - name: iOS project
+        run: |
+          flutter create --org sa.dokansa --project-name dokan_app --platforms ios .
+          rm -rf test
+          flutter pub get
+          PBX=ios/Runner.xcodeproj/project.pbxproj
+          # App ID, team and automatic signing for the app target.
+          perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = sa\.dokansa\.dokanApp;/PRODUCT_BUNDLE_IDENTIFIER = sa.dokansa.shop;\n\t\t\t\tDEVELOPMENT_TEAM = 4VGU73Z5H3;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner\/Runner.entitlements;/g' $PBX
+          # iPhone only (no iPad build, so no iPad screenshots or iPad review).
+          perl -pi -e 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' $PBX
+          grep -q 'TARGETED_DEVICE_FAMILY = "1,2"' $PBX && exit 1 || true
+          perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' $PBX
+          grep -c "sa.dokansa.shop" $PBX
+          cat > ios/Runner/Runner.entitlements <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+          	<key>aps-environment</key>
+          	<string>production</string>
+          </dict>
+          </plist>
+          XML
+          sed -i '' 's/^          //' ios/Runner/Runner.entitlements
+          P=ios/Runner/Info.plist
+          B=/usr/libexec/PlistBuddy
+          $B -c "Set :CFBundleDisplayName دكان" $P || $B -c "Add :CFBundleDisplayName string دكان" $P
+          $B -c "Set :CFBundleName دكان" $P || true
+          $B -c "Set :CFBundleDevelopmentRegion ar" $P || $B -c "Add :CFBundleDevelopmentRegion string ar" $P
+          $B -c "Add :CFBundleLocalizations array" $P || true
+          $B -c "Add :CFBundleLocalizations:0 string ar" $P || true
+          $B -c "Add :CFBundleLocalizations:1 string en" $P || true
+          $B -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
+          $B -c "Add :NSLocationWhenInUseUsageDescription string نستخدم موقعك لتعبئة عنوان التوصيل فقط / We use your location only to fill in your delivery address" $P || true
+          $B -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string نستخدم موقعك لتعبئة عنوان التوصيل فقط، ولا نتابعه في الخلفية / We use your location only to fill in your delivery address, never in the background" $P || true
+          $B -c "Add :NSCameraUsageDescription string نستخدم الكاميرا لتصوير المنتج والبحث عنه أو لإرفاق صورة مع الشكوى / The camera is used to search by photo or attach a photo to a complaint" $P || true
+          $B -c "Add :NSPhotoLibraryUsageDescription string نستخدم صورك فقط لما تختار صورة للبحث أو للشكوى / Photos are used only when you pick one to search or attach" $P || true
+          $B -c "Add :UIBackgroundModes array" $P || true
+          $B -c "Add :UIBackgroundModes:0 string remote-notification" $P || true
+          $B -c "Add :FirebaseAppDelegateProxyEnabled bool true" $P || true
+          $B -c "Add :LSApplicationQueriesSchemes array" $P || true
+          for s in whatsapp https http tel mailto; do $B -c "Add :LSApplicationQueriesSchemes:0 string $s" $P || true; done
+          sed -i '' "s/^# platform :ios.*/platform :ios, '15.5'/; s/^platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+          grep -n "platform :ios" ios/Podfile
+          printf 'flutter_launcher_icons:\n  android: false\n  ios: true\n  image_path: assets/icon.png\n  remove_alpha_ios: true\n' > icons_ios.yaml
+          dart run flutter_launcher_icons -f icons_ios.yaml
+      - name: Build for simulator
+        run: flutter build ios --simulator --debug --dart-define=STORE_URL=https://dokansa.com 2>&1 | tail -20
+      - name: Run and capture
+        run: |
+          set -x
+          DEV=$(xcrun simctl list devices available | grep -E "iPhone 1[5-7]( Pro)? \(" | head -1 | sed -E 's/.*\(([0-9A-F-]+)\).*/\1/')
+          echo "device $DEV"
+          xcrun simctl boot "$DEV" || true
+          sleep 20
+          xcrun simctl install "$DEV" build/ios/iphonesimulator/Runner.app
+          mkdir -p /tmp/out
+          (xcrun simctl spawn "$DEV" log stream --level debug --predicate 'process == "Runner"' > /tmp/out/device.log 2>&1 &) 
+          xcrun simctl launch --console-pty "$DEV" sa.dokansa.shop > /tmp/out/console.log 2>&1 &
+          sleep 15; xcrun simctl io "$DEV" screenshot /tmp/out/shot-15s.png
+          sleep 45; xcrun simctl io "$DEV" screenshot /tmp/out/shot-60s.png
+          sleep 2
+          tail -c 200000 /tmp/out/console.log > /tmp/out/console-tail.log || true
+          grep -iE "error|exception|flutter|fatal|crash|firebase|dart" /tmp/out/device.log | tail -300 > /tmp/out/device-filtered.log || true
+          ls -la /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-sim
+          path: /tmp/out
