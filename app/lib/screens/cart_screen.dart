@@ -309,9 +309,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               });
             }
           }
-          return Stack(
+          return GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: Stack(
             children: [
               ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(12, 4, 12, barBottom + 96),
                 children: [
                   if (widget.checkout) ...[
@@ -458,6 +462,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 ),
               ),
             ],
+          ),
           );
         },
       ),
@@ -1026,7 +1031,10 @@ class _OptionTile extends StatelessWidget {
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
+            onTap: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              onTap();
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
