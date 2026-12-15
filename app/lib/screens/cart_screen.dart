@@ -244,14 +244,25 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               ListView(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, barBottom + 96),
                 children: [
-                  if (cart.items.any((i) => i.unavailable)) const _SoldOutNotice(),
-                  for (final item in cart.items)
+                  // Available items first; sold-out ones go to the bottom under their own heading.
+                  for (final item in cart.items.where((i) => !i.unavailable))
                     _CartLine(
                       item: item,
                       busy: _busy,
                       onQty: (q) => _guard(() => ref.read(cartProvider.notifier).setQuantity(item.key, q)),
                       onRemove: () => _guard(() => ref.read(cartProvider.notifier).remove(item.key)),
                     ),
+                  if (cart.items.any((i) => i.unavailable)) ...[
+                    const SizedBox(height: 6),
+                    const _SoldOutNotice(),
+                    for (final item in cart.items.where((i) => i.unavailable))
+                      _CartLine(
+                        item: item,
+                        busy: _busy,
+                        onQty: (q) => _guard(() => ref.read(cartProvider.notifier).setQuantity(item.key, q)),
+                        onRemove: () => _guard(() => ref.read(cartProvider.notifier).remove(item.key)),
+                      ),
+                  ],
                   for (final err in cart.errors)
                     Padding(
                       padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -386,15 +397,25 @@ class _SoldOutNotice extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.info_outline_rounded, size: 18, color: C.accentText),
+            const Icon(Icons.remove_shopping_cart_outlined, size: 18, color: C.accentText),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                context.tr(
-                  'بعض المنتجات نفدت من المخزون بعد ما أضفتها. احذفها عشان تكمل الطلب.',
-                  'Some items sold out after you added them. Remove them to continue.',
-                ),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: C.accentText, height: 1.4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    context.tr('غير متوفر حالياً', 'Currently unavailable'),
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: C.accentText),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    context.tr(
+                      'هذي المنتجات نفدت بعد ما أضفتها. احذفها عشان تكمل الطلب.',
+                      'These items sold out after you added them. Remove them to continue.',
+                    ),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.accentText, height: 1.4),
+                  ),
+                ],
               ),
             ),
           ],
@@ -477,7 +498,7 @@ class _CartLine extends StatelessWidget {
                       ),
                       child: Text(
                         item.soldOut
-                            ? context.tr('نفد من المخزون', 'Out of stock')
+                            ? context.tr('غير متوفر', 'Unavailable')
                             : context.tr('بعض محتويات الباقة نفدت', 'Part of this bundle is sold out'),
                         style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: C.accentText),
                       ),
