@@ -137,6 +137,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   }
 
   Future<void> _place(Cart cart) async {
+    if (cart.items.any((i) => i.unavailable)) {
+      return showMessage(
+        context,
+        context.tr('احذف المنتجات غير المتوفرة من السلة أولاً', 'Remove the unavailable items from your cart first'),
+        error: true,
+      );
+    }
     final method = _method;
     if (method == null) return showMessage(context, context.tr('اختر طريقة الدفع', 'Choose a payment method'), error: true);
     if (!_addressReady(cart)) {
@@ -237,11 +244,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               ListView(
                 padding: EdgeInsets.fromLTRB(16, 4, 16, barBottom + 96),
                 children: [
+                  if (cart.items.any((i) => i.unavailable)) const _SoldOutNotice(),
                   for (final item in cart.items)
                     _CartLine(
                       item: item,
                       busy: _busy,
                       onQty: (q) => _guard(() => ref.read(cartProvider.notifier).setQuantity(item.key, q)),
+                      onRemove: () => _guard(() => ref.read(cartProvider.notifier).remove(item.key)),
                     ),
                   for (final err in cart.errors)
                     Padding(
@@ -364,18 +373,61 @@ class _EmptyCart extends StatelessWidget {
       );
 }
 
+class _SoldOutNotice extends StatelessWidget {
+  const _SoldOutNotice();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: C.accentText.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(R.card),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded, size: 18, color: C.accentText),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr(
+                  'بعض المنتجات نفدت من المخزون بعد ما أضفتها. احذفها عشان تكمل الطلب.',
+                  'Some items sold out after you added them. Remove them to continue.',
+                ),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: C.accentText, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Greys out a sold-out product photo.
+const _greyscale = ColorFilter.matrix(<double>[
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0,
+]);
+
 class _CartLine extends StatelessWidget {
-  const _CartLine({required this.item, required this.onQty, required this.busy});
+  const _CartLine({required this.item, required this.onQty, required this.onRemove, required this.busy});
   final CartItem item;
   final ValueChanged<int> onQty;
+  final VoidCallback onRemove;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
+    final out = item.unavailable;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(R.card)),
+      decoration: BoxDecoration(
+        color: out ? C.surface.withValues(alpha: 0.55) : C.surface,
+        borderRadius: BorderRadius.circular(R.card),
+        border: out ? Border.all(color: C.accentText.withValues(alpha: 0.35)) : null,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -385,7 +437,15 @@ class _CartLine extends StatelessWidget {
             child: SizedBox(
               width: 84,
               height: 84,
-              child: NetImage(item.image, tint: C.tints[item.productId % C.tints.length], padding: 6),
+              child: out
+                  ? Opacity(
+                      opacity: 0.45,
+                      child: ColorFiltered(
+                        colorFilter: _greyscale,
+                        child: NetImage(item.image, tint: C.tints[item.productId % C.tints.length], padding: 6),
+                      ),
+                    )
+                  : NetImage(item.image, tint: C.tints[item.productId % C.tints.length], padding: 6),
             ),
           ),
           const SizedBox(width: 12),
@@ -401,8 +461,28 @@ class _CartLine extends StatelessWidget {
                   Text(item.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, height: 1.35)),
-                  if (item.parts.isNotEmpty)
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        height: 1.35,
+                        color: out ? C.muted : null,
+                      )),
+                  if (out)
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: C.accentText.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        item.soldOut
+                            ? context.tr('نفد من المخزون', 'Out of stock')
+                            : context.tr('بعض محتويات الباقة نفدت', 'Part of this bundle is sold out'),
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: C.accentText),
+                      ),
+                    )
+                  else if (item.parts.isNotEmpty)
                     Text(
                       context.tr(
                         'الباقة فيها ${item.parts.fold<int>(0, (n, p) => n + p.quantity) ~/ (item.quantity == 0 ? 1 : item.quantity)} قطعة',
@@ -416,7 +496,27 @@ class _CartLine extends StatelessWidget {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Expanded(child: Text(item.lineTotal.label, style: display(15, weight: FontWeight.w700))),
+                      Expanded(
+                        child: Text(
+                          item.lineTotal.label,
+                          style: display(15, weight: FontWeight.w700).copyWith(
+                            color: out ? C.muted : null,
+                            decoration: out ? TextDecoration.lineThrough : null,
+                          ),
+                        ),
+                      ),
+                      if (out)
+                        TextButton.icon(
+                          onPressed: busy ? null : onRemove,
+                          style: TextButton.styleFrom(
+                            foregroundColor: C.accentText,
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          label: Text(context.tr('حذف', 'Remove'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        )
+                      else
                       _Stepper(
                         qty: item.quantity,
                         busy: busy,

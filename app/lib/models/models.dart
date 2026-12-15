@@ -154,11 +154,18 @@ class CartItem {
     this.bundledBy = '',
     this.isBundle = false,
     this.maxQty = 0,
+    this.soldOut = false,
     List<CartItem>? parts,
   }) : parts = parts ?? <CartItem>[];
 
   /// Most the store can supply right now (0 = no limit sent).
   final int maxQty;
+
+  /// Sold out (or no longer for sale) since it was added to the cart.
+  final bool soldOut;
+
+  /// This line, or something inside its bundle, can't be bought now.
+  bool get unavailable => soldOut || parts.any((p) => p.soldOut);
   final String key;
   final int productId;
   final String name;
@@ -254,6 +261,7 @@ class Cart {
       items.add(CartItem(
         bundledBy: '${ext['bundled_by'] ?? ''}',
         isBundle: ext['is_bundle'] == true,
+        soldOut: ext['out_of_stock'] == true,
         key: m['key'].toString(),
         productId: _int(m['id']),
         name: cleanText(m['name']),

@@ -104,6 +104,7 @@ class Dokan_App_Store_API {
 							return array(
 								'bundled_by' => array( 'type' => 'string', 'readonly' => true, 'context' => array( 'view', 'edit' ) ),
 								'is_bundle'  => array( 'type' => 'boolean', 'readonly' => true, 'context' => array( 'view', 'edit' ) ),
+								'out_of_stock' => array( 'type' => 'boolean', 'readonly' => true, 'context' => array( 'view', 'edit' ) ),
 							);
 						},
 						'schema_type'     => ARRAY_A,
@@ -266,7 +267,26 @@ class Dokan_App_Store_API {
 		return array(
 			'bundled_by' => $parent,
 			'is_bundle'  => ! empty( $item['woosb_ids'] ) || ! empty( $item['bundled_items'] ),
+			// Sold out since it was added (or no longer for sale): the app greys the line out.
+			'out_of_stock' => self::item_unavailable( $item ),
 		);
+	}
+
+	/**
+	 * Whether a cart line can no longer be bought.
+	 *
+	 * @param array $item Cart item.
+	 * @return bool
+	 */
+	private static function item_unavailable( $item ) {
+		$product = isset( $item['data'] ) ? $item['data'] : null;
+		if ( ! $product instanceof \WC_Product ) {
+			return false;
+		}
+		if ( ! $product->exists() || 'trash' === $product->get_status() || ! $product->is_purchasable() || ! $product->is_in_stock() ) {
+			return true;
+		}
+		return $product->managing_stock() && ! $product->backorders_allowed() && (int) $product->get_stock_quantity() <= 0;
 	}
 
 	/**
