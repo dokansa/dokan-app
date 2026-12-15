@@ -144,7 +144,7 @@ jobs:
       - name: Over-the-air patch
         if: env.MODE == 'patch'
         run: |
-          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs -- --dart-define=STORE_URL=$STORE_URL 2>&1 | tee build.log
+          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- --dart-define=STORE_URL=$STORE_URL 2>&1 | tee build.log
       - name: Clean up key
         if: always()
         run: rm -rf ~/.appstoreconnect
