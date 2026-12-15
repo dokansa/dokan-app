@@ -8,6 +8,7 @@ import 'screens/account_screen.dart';
 import 'screens/assistant_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/catalog_screens.dart';
+import 'screens/order_success_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/order_screens.dart';
@@ -112,6 +113,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/pay',
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, s) => PaymentScreen(args: s.extra! as PaymentArgs),
+      ),
+      GoRoute(
+        path: '/order-success/:id',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, s) => OrderSuccessScreen(id: int.parse(s.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/order/:id',

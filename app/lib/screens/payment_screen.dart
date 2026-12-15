@@ -153,11 +153,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     setState(() => _returned = true);
     _check();
     // Give the store a moment to record the payment, then look again a few times.
-    for (final s in const [2, 4, 7, 11]) {
+    for (final s in const [2, 4, 7, 11, 16, 22]) {
       Future.delayed(Duration(seconds: s), () {
         if (mounted && !_done) _check();
       });
     }
+    // Not confirmed after half a minute: back to the cart (the order stays in "طلباتي" to pay later).
+    Future.delayed(const Duration(seconds: 30), () {
+      if (mounted && !_done) _finish(false);
+    });
   }
 
   Future<void> _openApp(String url) async {
@@ -297,33 +301,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
         ),
         Expanded(
           child: _returned
-              ? _Confirming(
-                  checking: _checking,
-                  status: _status,
-                  onCheck: () => _check(manual: true),
-                  onRetry: () {
-                    setState(() {
-                      _returned = false;
-                      _leftStore = false;
-                      _progress = 0;
-                    });
-                    _web.loadRequest(Uri.parse(widget.args.url));
-                  },
-                )
+              ? const _Confirming()
               : WebViewWidget(controller: _web),
         ),
-        if (!_returned)
-          SafeArea(
-            top: false,
-            child: TextButton.icon(
-              onPressed: _useBrowser,
-              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-              label: Text(
-                context.tr('مشكلة في الدفع؟ افتح الصفحة في المتصفح', 'Trouble paying? Open in the browser'),
-                style: const TextStyle(fontSize: 12.5),
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -343,7 +323,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
             child: RoundIconButton(icon: Icons.close_rounded, label: context.tr('إغلاق', 'Close'), onTap: _confirmClose),
           ),
         ),
-        body: _inApp ? _inAppBody(context) : SafeArea(
+        body: _inApp || true ? _inAppBody(context) : SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
             child: Column(
@@ -404,56 +384,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
   }
 }
 
-/// Shown inside the app after the gateway sends the customer back, while the order is confirmed.
+/// Short "confirming" moment after the gateway sends the customer back (no buttons, no waiting room).
 class _Confirming extends StatelessWidget {
-  const _Confirming({required this.checking, required this.status, required this.onCheck, required this.onRetry});
-  final bool checking;
-  final String status;
-  final VoidCallback onCheck;
-  final VoidCallback onRetry;
+  const _Confirming();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-      child: Column(
-        children: [
-          const Spacer(),
-          Container(
-            width: 110,
-            height: 110,
-            decoration: const BoxDecoration(color: C.mint, shape: BoxShape.circle),
-            child: const Icon(Icons.verified_user_outlined, size: 52, color: C.primary),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            context.tr('نأكد دفعتك…', 'Confirming your payment…'),
-            textAlign: TextAlign.center,
-            style: display(21, weight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            context.tr('ثواني ونجهّز طلبك. لا تقفل الصفحة.', 'Just a few seconds. Please keep this page open.'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14.5, height: 1.7, color: C.muted),
-          ),
-          const SizedBox(height: 18),
-          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4)),
-          const Spacer(),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            onPressed: checking ? null : onCheck,
-            icon: const Icon(Icons.check_circle_rounded),
-            label: Text(context.tr('تأكد من طلبي', 'Check my order')),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh_rounded),
-            label: Text(context.tr('ما تم الدفع؟ حاول مرة ثانية', "Didn't go through? Try again")),
-          ),
-        ],
+    return ColoredBox(
+      color: C.surface,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3, color: C.ink)),
+            const SizedBox(height: 16),
+            Text(context.tr('جاري تأكيد طلبك…', 'Confirming your order…'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
     );
   }

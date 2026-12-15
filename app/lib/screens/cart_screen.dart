@@ -193,7 +193,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       if (!mounted) return;
       if (paid) {
         _note.clear();
-        context.push('/order/${result.orderId}?new=1');
+        context.push('/order-success/${result.orderId}');
       } else {
         showMessage(
           context,
