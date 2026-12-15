@@ -169,7 +169,16 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       if (!mounted) return;
       var paid = true;
       if (result.needsPaymentPage) {
-        paid = await context.push<bool>('/pay', extra: PaymentArgs(url: result.redirectUrl, orderId: result.orderId)) ?? false;
+        var payUrl = result.redirectUrl;
+        // MyFatoorah orders: use the Dokan-styled in-app page (Apple Pay, STC Pay, cards) when it's on.
+        if (method == 'myfatoorah_v2' && (ref.read(configProvider).valueOrNull?.embeddedPay ?? false)) {
+          try {
+            final o = await ref.read(appApiProvider).order(result.orderId);
+            if (o.epayUrl != null) payUrl = o.epayUrl!;
+          } catch (_) {}
+        }
+        if (!mounted) return;
+        paid = await context.push<bool>('/pay', extra: PaymentArgs(url: payUrl, orderId: result.orderId)) ?? false;
         // Paid in the payment browser: its thank-you page can't empty the app's cart, so do it
         // here — otherwise a second "Place order" could create and charge a second order.
         if (paid) {

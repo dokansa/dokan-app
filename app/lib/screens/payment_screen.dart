@@ -116,6 +116,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
       _openApp(url);
       return NavigationDecision.prevent;
     }
+    if (_isStore(uri) && uri.path.contains('/order-received/')) {
+      _backToStore();
+      return NavigationDecision.prevent;
+    }
+    // The store's own in-app pay page and its return step must load (the return step confirms
+    // the payment with MyFatoorah and marks the order paid).
+    if (_isStore(uri) && (uri.queryParameters.containsKey('dokan_epay') || uri.queryParameters.containsKey('dokan_epay_done'))) {
+      return NavigationDecision.navigate;
+    }
     if (_isStore(uri)) {
       // The first page can be the store's own pay page that forwards to the gateway.
       if (!_leftStore && !_returned) return NavigationDecision.navigate;
@@ -131,6 +140,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> with WidgetsBindi
     if (uri == null) return;
     if (!_isStore(uri)) {
       _leftStore = true;
+    } else if (uri.queryParameters.containsKey('dokan_epay') || uri.queryParameters.containsKey('dokan_epay_done')) {
+      return;
     } else if (_leftStore || uri.path.contains('/order-received/')) {
       _backToStore();
     }

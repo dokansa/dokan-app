@@ -459,6 +459,7 @@ class Dokan_App_REST {
 					'banners'              => $banners,
 					// Package the old Android app should send its users to ('' = stay).
 					'android_move_to'      => Dokan_App_Helpers::setting( 'android_move' ) ? 'sa.dokansa.shop' : '',
+					'embedded_pay'         => class_exists( 'Dokan_App_Embedded_Pay' ) && Dokan_App_Embedded_Pay::enabled(),
 					'min_app_version'      => array(
 						'ios'     => (string) Dokan_App_Helpers::setting( 'min_ios' ),
 						'android' => (string) Dokan_App_Helpers::setting( 'min_android' ),

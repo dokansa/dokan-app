@@ -537,10 +537,14 @@ class OrderDetail {
     required this.canCancel,
     required this.timeline,
     this.payUrl,
+    this.epayUrl,
   });
 
   /// Signed link to the store's pay page while the order is still unpaid online (else null).
   final String? payUrl;
+
+  /// Dokan-styled in-app pay page (MyFatoorah embedded: Apple Pay, STC Pay, cards), when switched on.
+  final String? epayUrl;
   final OrderSummary summary;
   final List<OrderLine> items;
   final String shippingTotal;
@@ -571,6 +575,7 @@ class OrderDetail {
           : null,
       canCancel: j['can_cancel'] == true,
       payUrl: (j['pay_url'] is String && (j['pay_url'] as String).startsWith('http')) ? j['pay_url'] as String : null,
+      epayUrl: (j['epay_url'] is String && (j['epay_url'] as String).startsWith('http')) ? j['epay_url'] as String : null,
       timeline: [
         for (final s in (j['timeline'] as List? ?? const []))
           TimelineStep(_int((s as Map)['stage']), cleanText(s['label']), DateTime.tryParse(s['date']?.toString() ?? ''))
@@ -614,6 +619,7 @@ class StoreConfig {
     this.minAndroid = 0,
     this.minIos = 0,
     this.androidMoveTo = '',
+    this.embeddedPay = false,
   });
 
   /// Lowest app code (see app_version.dart) allowed on each platform; 0 = no minimum.
@@ -622,6 +628,9 @@ class StoreConfig {
 
   /// When set, the old Android app asks its users to install this package instead.
   final String androidMoveTo;
+
+  /// MyFatoorah embedded payment page is switched on in the store settings.
+  final bool embeddedPay;
 
   /// Products in these categories take an engraving/design text.
   final List<int> designCategoryIds;
@@ -655,6 +664,7 @@ class StoreConfig {
       minAndroid: minCode(minV['android']),
       minIos: minCode(minV['ios']),
       androidMoveTo: (j['android_move_to'] ?? '').toString(),
+      embeddedPay: j['embedded_pay'] == true,
       paymentMethods: [
         for (final p in (j['payment_methods'] as List? ?? const []))
           PaymentMethod((p as Map)['id'].toString(), cleanText(p['title']), cleanText(p['description']))

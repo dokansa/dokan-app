@@ -445,6 +445,13 @@ class Dokan_App_Admin {
 							اطلب من مستخدمي تطبيق أندرويد القديم تنزيل التطبيق الجديد (sa.dokansa.shop)</label>
 							<p class="description">فعّلها فقط بعد ما التطبيق الجديد ينزل على Google Play.</p></td>
 					</tr>
+					<tr>
+						<th scope="row">الدفع المدمج (ماي فاتورة)</th>
+						<td><label><input type="checkbox" name="s[embedded_pay]" value="1" <?php checked( ! empty( $s['embedded_pay'] ) ); ?>>
+							صفحة دفع بتصميم دكان داخل التطبيق: Apple Pay وSTC Pay ومدى وفيزا، على نفس حساب ماي فاتورة</label>
+							<p class="description">حالة الربط مع ماي فاتورة: <code dir="ltr"><?php echo esc_html( class_exists( 'Dokan_App_Embedded_Pay' ) ? Dokan_App_Embedded_Pay::health() : 'n/a' ); ?></code>
+							— لو ما اشتغلت الجلسة، يتحول العميل تلقائياً لصفحة الدفع العادية.</p></td>
+					</tr>
 				</table>
 
 				<?php submit_button( 'حفظ الإعدادات' ); ?>
@@ -604,6 +611,7 @@ class Dokan_App_Admin {
 		$new['min_ios']              = $ver( trim( $get( 'min_ios' ) ) );
 		$new['min_android']          = $ver( trim( $get( 'min_android' ) ) );
 		$new['android_move']         = '1' === $get( 'android_move' );
+		$new['embedded_pay']         = '1' === $get( 'embedded_pay' );
 
 		$banners = array();
 		$raw_b   = isset( $_POST['banners'] ) && is_array( $_POST['banners'] ) ? wp_unslash( $_POST['banners'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput

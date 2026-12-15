@@ -168,7 +168,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
   Future<void> _payNow(OrderDetail o) async {
     final paid = await context.push<bool>(
           '/pay',
-          extra: PaymentArgs(url: o.payUrl!, orderId: o.summary.id, retry: o.summary.status.replaceFirst('wc-', '') == 'failed'),
+          extra: PaymentArgs(url: o.epayUrl ?? o.payUrl!, orderId: o.summary.id, retry: o.summary.status.replaceFirst('wc-', '') == 'failed'),
         ) ??
         false;
     if (paid) {

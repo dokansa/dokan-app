@@ -109,6 +109,33 @@ class Dokan_App_Reliability {
 		return substr( hash_hmac( 'sha256', $order_id . '|' . $exp . '|' . $key, wp_salt( 'auth' ) . 'dokan-app-pay' ), 0, 32 );
 	}
 
+	/** Signed token "<expiry>.<signature>" for one order, valid PAY_TTL seconds. */
+	public static function token( $order ) {
+		$exp = time() + self::PAY_TTL;
+		return $exp . '.' . self::sign( $order->get_id(), $exp, $order->get_order_key() );
+	}
+
+	/**
+	 * Is this token valid for this order? ($payable: also require the order to still need payment.)
+	 *
+	 * @param WC_Order $order Order.
+	 * @param string   $raw   Token.
+	 * @param bool     $payable Require payable.
+	 */
+	public static function check_token( $order, $raw, $payable = true ) {
+		if ( ! $order instanceof WC_Order || '' === (string) $raw ) {
+			return false;
+		}
+		$p = explode( '.', (string) $raw, 2 );
+		if ( 2 !== count( $p ) || (int) $p[0] < time() ) {
+			return false;
+		}
+		if ( $payable && ! self::payable( $order ) ) {
+			return false;
+		}
+		return hash_equals( self::sign( $order->get_id(), (int) $p[0], $order->get_order_key() ), $p[1] );
+	}
+
 	/**
 	 * Can this order still be paid online from the app?
 	 *
