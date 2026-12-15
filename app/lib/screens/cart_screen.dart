@@ -254,7 +254,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     ),
                   if (cart.items.any((i) => i.unavailable)) ...[
                     const SizedBox(height: 6),
-                    const _SoldOutNotice(),
+                    _SoldOutNotice(
+                      onClear: _busy
+                          ? null
+                          : () => _guard(() => ref.read(cartProvider.notifier).removeAll(
+                                [for (final i in cart.items.where((i) => i.unavailable)) i.key],
+                              )),
+                    ),
                     for (final item in cart.items.where((i) => i.unavailable))
                       _CartLine(
                         item: item,
@@ -385,7 +391,8 @@ class _EmptyCart extends StatelessWidget {
 }
 
 class _SoldOutNotice extends StatelessWidget {
-  const _SoldOutNotice();
+  const _SoldOutNotice({required this.onClear});
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -417,6 +424,15 @@ class _SoldOutNotice extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            TextButton(
+              onPressed: onClear,
+              style: TextButton.styleFrom(
+                foregroundColor: C.accentText,
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              child: Text(context.tr('حذف الكل', 'Clear all'), style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
           ],
         ),
@@ -526,18 +542,29 @@ class _CartLine extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (out)
-                        TextButton.icon(
-                          onPressed: busy ? null : onRemove,
-                          style: TextButton.styleFrom(
-                            foregroundColor: C.accentText,
-                            minimumSize: const Size(0, 36),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                      if (out) ...[
+                        OutlinedButton(
+                          onPressed: () => context.push(
+                            '/search?q=${Uri.encodeComponent(item.name.split(RegExp(r'\s+')).take(3).join(' '))}',
                           ),
-                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                          label: Text(context.tr('حذف', 'Remove'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        )
-                      else
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: C.primary,
+                            side: const BorderSide(color: C.primary),
+                            minimumSize: const Size(0, 34),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Text(context.tr('منتجات مشابهة', 'Similar'),
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                        ),
+                        IconButton(
+                          onPressed: busy ? null : onRemove,
+                          tooltip: context.tr('حذف', 'Remove'),
+                          color: C.accentText,
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        ),
+                      ] else
                       _Stepper(
                         qty: item.quantity,
                         busy: busy,

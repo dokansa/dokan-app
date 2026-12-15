@@ -164,6 +164,15 @@ class CartNotifier extends AsyncNotifier<Cart> {
 
   Future<void> remove(String key) => _run(() => _api.removeItem(key));
 
+  /// Removes several lines one after another (light on the store).
+  Future<void> removeAll(List<String> keys) => _run(() async {
+        Cart? last;
+        for (final k in keys) {
+          last = await _api.removeItem(k);
+        }
+        return last ?? await _api.cart();
+      });
+
   Future<void> applyCoupon(String code) => _run(() => _api.applyCoupon(code));
 
   Future<void> removeCoupon(String code) => _run(() => _api.removeCoupon(code));
