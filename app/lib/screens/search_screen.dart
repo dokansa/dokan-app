@@ -10,6 +10,7 @@ import '../services/local_store.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/shop_ui.dart';
 
 /// Search that understands what the customer means (pet, food type, age, brand, price…).
 class SearchScreen extends ConsumerStatefulWidget {
@@ -296,14 +297,9 @@ class _ResultsState extends ConsumerState<_Results> {
             loading: () => const SliverToBoxAdapter(child: LoadingBox()),
             error: (e, _) => SliverToBoxAdapter(child: ErrorBox(e)),
             data: (list) => SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  mainAxisExtent: 262,
-                ),
+                gridDelegate: productGridDelegate(context),
                 delegate: SliverChildBuilderDelegate(
                   (_, i) => ProductCard(list[i], index: i, width: null),
                   childCount: list.length,
@@ -343,13 +339,8 @@ class _FallbackResults extends ConsumerWidget {
               ),
             )
           : GridView.builder(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                mainAxisExtent: 262,
-              ),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 40),
+              gridDelegate: productGridDelegate(context),
               itemCount: list.length,
               itemBuilder: (_, i) => ProductCard(list[i], index: i, width: null),
             ),

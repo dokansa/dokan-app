@@ -8,6 +8,7 @@ import '../router.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/shop_ui.dart';
 
 /// Main categories in a side rail; the chosen one's subcategories on the other side.
 class CategoriesScreen extends ConsumerStatefulWidget {
@@ -273,12 +274,7 @@ class _ProductsSliver extends ConsumerWidget {
       data: (list) => SliverPadding(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
         sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            mainAxisExtent: 250,
-          ),
+          gridDelegate: productGridDelegate(context),
           delegate: SliverChildBuilderDelegate(
             (_, i) => ProductCard(list[i], index: i, width: null),
             childCount: list.length,
@@ -416,13 +412,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                 style: const TextStyle(color: C.muted)))
                         : GridView.builder(
                             controller: _scroll,
-                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                              mainAxisExtent: 262,
-                            ),
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 40),
+                            gridDelegate: productGridDelegate(context),
                             itemCount: _items.length,
                             itemBuilder: (_, i) => ProductCard(_items[i], index: i, width: null),
                           ),

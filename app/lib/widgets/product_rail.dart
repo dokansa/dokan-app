@@ -5,6 +5,7 @@ import '../l10n/lang.dart';
 import '../models/models.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'shop_ui.dart';
 
 /// A titled, horizontally scrolling row of product cards.
 class ProductRail extends StatelessWidget {
@@ -33,24 +34,15 @@ class ProductRail extends StatelessWidget {
     if (hideWhenEmpty && products.hasValue && (list == null || list.isEmpty)) return const SizedBox.shrink();
     if (hideWhenEmpty && products.hasError) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.only(top: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                if (icon != null) ...[Icon(icon, size: 20, color: C.accentText), const SizedBox(width: 6)],
-                Expanded(child: Text(title, style: display(17))),
-                if (action != null)
-                  TextButton(
-                    onPressed: onAction,
-                    style: TextButton.styleFrom(foregroundColor: C.primary, minimumSize: const Size(44, 44)),
-                    child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                  ),
-              ],
-            ),
+          ShopSectionTitle(
+            title,
+            icon: icon,
+            onMore: action == null ? null : onAction,
+            moreLabel: action,
           ),
           const SizedBox(height: 4),
           products.when(
@@ -63,13 +55,13 @@ class ProductRail extends StatelessWidget {
                         style: const TextStyle(color: C.muted)),
                   )
                 : SizedBox(
-                    height: 262,
+                    height: 150 + cardInfoHeight(context),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (_, i) => ProductCard(items[i], index: i),
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => ProductCard(items[i], index: i, width: 150),
                     ),
                   ),
           ),

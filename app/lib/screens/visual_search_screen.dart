@@ -11,6 +11,7 @@ import '../l10n/lang.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/shop_ui.dart';
 
 /// Search by photo: the phone reads the barcode and the words on the package (on the device,
 /// no keys needed), then the store finds the product. With Claude enabled on the store, the
@@ -209,14 +210,9 @@ class _VisualSearchState extends ConsumerState<VisualSearchScreen> {
             loading: () => const SliverToBoxAdapter(child: LoadingBox()),
             error: (e, _) => SliverToBoxAdapter(child: ErrorBox(e)),
             data: (list) => SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  mainAxisExtent: 262,
-                ),
+                gridDelegate: productGridDelegate(context),
                 delegate: SliverChildBuilderDelegate(
                   (_, i) => ProductCard(list[i], index: i, width: null),
                   childCount: list.length,

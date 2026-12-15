@@ -79,9 +79,26 @@ class Product {
     required this.categories,
     required this.permalink,
     this.categoryIds = const [],
+    this.lowStock = 0,
+    this.rating = 0,
+    this.reviewCount = 0,
   });
 
   final List<int> categoryIds;
+
+  /// Pieces left when the store says stock is low (0 = not low / not tracked).
+  final int lowStock;
+  final double rating;
+  final int reviewCount;
+
+  /// Whole-number discount, e.g. 15 for 15% off (0 when not on sale).
+  int get discountPercent {
+    if (!onSale || regularPrice.minor <= 0 || price.minor >= regularPrice.minor) return 0;
+    return (((regularPrice.minor - price.minor) * 100) / regularPrice.minor).round();
+  }
+
+  /// Money saved per piece (zero when not on sale).
+  Money get saving => Money(onSale && regularPrice.minor > price.minor ? regularPrice.minor - price.minor : 0, price.unit);
 
   final int id;
   final String name;
@@ -138,6 +155,9 @@ class Product {
       categories: [for (final c in (j['categories'] as List? ?? const [])) cleanText((c as Map)['name'])],
       categoryIds: [for (final c in (j['categories'] as List? ?? const [])) _int((c as Map)['id'])].where((i) => i > 0).toList(),
       permalink: j['permalink']?.toString() ?? '',
+      lowStock: _int(j['low_stock_remaining']),
+      rating: _dbl(j['average_rating']) ?? 0,
+      reviewCount: _int(j['review_count']),
     );
   }
 }

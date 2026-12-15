@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/shop_ui.dart';
 
 /// "مساعد دكان": the customer describes what they need in their own words and gets
 /// a short answer with matching products from the store.
@@ -296,12 +297,12 @@ class _Products extends ConsumerWidget {
       loading: () => const LoadingBox(height: 120),
       error: (e, _) => const SizedBox.shrink(),
       data: (list) => SizedBox(
-        height: 262,
+        height: 150 + cardInfoHeight(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: list.length,
           separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (_, i) => ProductCard(list[i], index: i),
+          itemBuilder: (_, i) => ProductCard(list[i], index: i, width: 150),
         ),
       ),
     );

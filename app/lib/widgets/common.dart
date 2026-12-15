@@ -7,6 +7,7 @@ import '../l10n/lang.dart';
 import '../models/models.dart';
 import '../state/providers.dart';
 import '../theme.dart';
+import 'shop_ui.dart';
 
 void showMessage(BuildContext context, Object message, {bool error = false}) {
   ScaffoldMessenger.of(context)
@@ -158,72 +159,97 @@ class _ProductCardState extends ConsumerState<ProductCard> {
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
-    final tint = C.tints[widget.index % C.tints.length];
+    final pct = p.discountPercent;
     return SizedBox(
       width: widget.width,
       child: Material(
         color: C.surface,
-        borderRadius: BorderRadius.circular(R.card),
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(R.card),
           onTap: () => context.push('/product/${p.id}'),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      NetImage(p.image, tint: tint),
-                      if (p.onSale)
-                        PositionedDirectional(
-                          top: 8,
-                          start: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(color: C.accentText, borderRadius: BorderRadius.circular(R.chip)),
-                            child: Text(context.tr('خصم', 'Sale'),
-                                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(
+                      color: const Color(0xFFF7F7F5),
+                      child: NetImage(p.image, tint: const Color(0xFFF7F7F5), radius: 0, padding: 6),
+                    ),
+                    if (pct > 0) PositionedDirectional(top: 6, start: 6, child: DiscountTag(pct)),
+                    if (p.lowStock > 0)
+                      PositionedDirectional(
+                        bottom: 0,
+                        start: 0,
+                        end: 0,
+                        child: Container(
+                          color: kSale.withValues(alpha: 0.9),
+                          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+                          child: Text(
+                            context.tr('باقي ${p.lowStock} فقط', 'Only ${p.lowStock} left'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                           ),
                         ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 2, 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(p.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.35, color: C.ink)),
+                      Row(
+                        children: [
+                          Expanded(child: SalePrice(p, size: 15, inline: false)),
+                          Semantics(
+                            button: true,
+                            label: context.tr('أضف ${p.name} للسلة', 'Add ${p.name} to cart'),
+                            child: InkResponse(
+                              onTap: _busy ? null : _quickAdd,
+                              radius: 24,
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(
+                                  child: Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: C.ink, width: 1.4),
+                                    ),
+                                    child: _busy
+                                        ? const Padding(
+                                            padding: EdgeInsets.all(7),
+                                            child: CircularProgressIndicator(strokeWidth: 2, color: C.ink),
+                                          )
+                                        : const Icon(Icons.add_shopping_cart_rounded, color: C.ink, size: 17),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(p.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.35)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(child: PriceText(p)),
-                    Semantics(
-                      button: true,
-                      label: context.tr('أضف للسلة', 'Add to cart'),
-                      child: InkResponse(
-                        onTap: _busy ? null : _quickAdd,
-                        radius: 24,
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(11)),
-                          child: _busy
-                              ? const Padding(
-                                  padding: EdgeInsets.all(9),
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
