@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,9 +26,10 @@ Future<void> main() async {
   await initializeDateFormatting('en');
   final client = await ApiClient.create();
   final container = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(client)]);
-  // Push is optional: the app works without Firebase configured.
-  await PushService.init(container);
+  // Show the app first. Push is optional and set up in the background, so nothing it waits for
+  // (Firebase, the notification service) can ever keep the app on a blank screen.
   runApp(UncontrolledProviderScope(container: container, child: const DokanApp()));
+  unawaited(PushService.init(container).timeout(const Duration(seconds: 20)).catchError((_) {}));
 }
 
 class DokanApp extends ConsumerWidget {
