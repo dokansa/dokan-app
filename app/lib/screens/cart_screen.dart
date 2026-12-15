@@ -82,7 +82,10 @@ String? _matchCity(String raw) {
 
 /// Cart and checkout on one screen, like the approved design.
 class CartScreen extends ConsumerStatefulWidget {
-  const CartScreen({super.key});
+  const CartScreen({super.key, this.checkout = false});
+
+  /// false = the cart (products only); true = the payment page (address, shipping, payment, summary).
+  final bool checkout;
 
   @override
   ConsumerState<CartScreen> createState() => _CartScreenState();
@@ -200,7 +203,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       } else {
         showMessage(
           context,
-          context.tr('ما اكتمل الدفع. منتجاتك باقية في السلة — اضغط «إتمام الطلب» مرة ثانية لما تكون جاهز.',
+          context.tr('ما اكتمل الدفع. منتجاتك باقية في السلة — اضغط «تأكيد الطلب» مرة ثانية لما تكون جاهز.',
               "Payment wasn't completed. Your items are still in the cart — tap Place order again when you're ready."),
           error: true,
         );
@@ -218,11 +221,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final cartAsync = ref.watch(cartProvider);
     final user = ref.watch(sessionProvider);
     final config = ref.watch(configProvider).valueOrNull;
-    final barBottom = tabBarSpace(context) + 10;
+    final barBottom = widget.checkout ? MediaQuery.paddingOf(context).bottom + 10 : tabBarSpace(context) + 10;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('السلة', 'Cart')),
+        title: Text(widget.checkout ? context.tr('الدفع', 'Checkout') : context.tr('السلة', 'Cart')),
         actions: [
           if ((cartAsync.valueOrNull?.itemsCount ?? 0) > 0)
             Padding(
@@ -256,6 +259,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               ListView(
                 padding: EdgeInsets.fromLTRB(12, 4, 12, barBottom + 96),
                 children: [
+                  if (widget.checkout) ...[
+                    _CheckoutItems(cart: cart),
+                    const SizedBox(height: 12),
+                  ],
+                  if (!widget.checkout) ...[
                   // Available items first; sold-out ones go to the bottom under their own heading.
                   for (final item in cart.items.where((i) => !i.unavailable))
                     _CartLine(
@@ -288,6 +296,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     ),
                   const _DeliveryStrip(),
                   const SizedBox(height: 14),
+                  ],
+                  if (widget.checkout) ...[
                   if (user == null)
                     _LoginPrompt(onTap: () => context.push('/login'))
                   else ...[
@@ -351,6 +361,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   _StepTitle(icon: Icons.receipt_long_outlined, text: context.tr('ملخص الطلب', 'Order summary')),
                   _SummaryCard(cart: cart),
                   if (user != null) const PolicyConsentLine(),
+                  ],
                 ],
               ),
               if (MediaQuery.viewInsetsOf(context).bottom == 0)
@@ -365,8 +376,24 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   busy: _busy || _placing,
                   label: user == null
                       ? context.tr('سجّل دخولك وكمّل', 'Sign in to continue')
-                      : context.tr('إتمام الطلب (${cart.itemsCount})', 'Checkout (${cart.itemsCount})'),
-                  onPressed: user == null ? () => context.push('/login') : () => _place(cart),
+                      : widget.checkout
+                          ? context.tr('تأكيد الطلب', 'Place order')
+                          : context.tr('الدفع (${cart.itemsCount})', 'Checkout (${cart.itemsCount})'),
+                  onPressed: user == null
+                      ? () => context.push('/login')
+                      : widget.checkout
+                          ? () => _place(cart)
+                          : () {
+                              if (cart.items.any((i) => i.unavailable)) {
+                                showMessage(
+                                  context,
+                                  context.tr('احذف المنتجات غير المتوفرة من السلة أولاً', 'Remove the unavailable items first'),
+                                  error: true,
+                                );
+                                return;
+                              }
+                              context.push('/checkout');
+                            },
                 ),
               ),
             ],
@@ -1378,6 +1405,66 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
                 child: _saving
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                     : Text(context.tr('احفظ العنوان', 'Save address')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Top of the payment page: the products as a strip of small photos (tap to go back to the cart).
+class _CheckoutItems extends StatelessWidget {
+  const _CheckoutItems({required this.cart});
+  final Cart cart;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = cart.items.where((i) => !i.unavailable).toList();
+    return Material(
+      color: C.surface,
+      child: InkWell(
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(context.tr('المنتجات (${cart.itemsCount})', 'Items (${cart.itemsCount})'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  Text(context.tr('تعديل السلة', 'Edit cart'), style: const TextStyle(fontSize: 13, color: C.muted)),
+                  const Icon(Icons.chevron_right_rounded, size: 18, color: C.muted),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 70,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => Stack(
+                    children: [
+                      SizedBox(width: 70, height: 70, child: NetImage(items[i].image, tint: C.photo, radius: 4, padding: 4)),
+                      if (items[i].quantity > 1)
+                        PositionedDirectional(
+                          bottom: 0,
+                          end: 0,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            color: const Color(0xB3121212),
+                            child: Text('×${items[i].quantity}',
+                                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

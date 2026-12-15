@@ -115,6 +115,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, s) => PaymentScreen(args: s.extra! as PaymentArgs),
       ),
       GoRoute(
+        path: '/checkout',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, __) => const CartScreen(checkout: true),
+      ),
+      GoRoute(
         path: '/order-success/:id',
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, s) => OrderSuccessScreen(id: int.parse(s.pathParameters['id']!)),
