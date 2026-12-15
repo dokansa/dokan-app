@@ -270,9 +270,11 @@ def review():
 def status():
     s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
     aid = apps['data'][0]['id']
-    v = current_version(aid)
+    s, vers = call('GET', f'/apps/{aid}/appStoreVersions?filter[platform]=IOS')
+    for x in vers['data']:
+        print('version', x['attributes'].get('versionString'), x['attributes'].get('appStoreState'))
+    v = vers['data'][0]
     vid = v['id']
-    print('version', v['attributes'])
     s, j = call('GET', f'/appStoreVersions/{vid}/build')
     print('attached build', (j.get('data') or {}).get('attributes', {}).get('version'))
     s, j = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail')
