@@ -171,7 +171,7 @@ class _Shell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(cartCountProvider);
     final tabs = [
-      (Icons.home_rounded, context.tr('الرئيسية', 'Home')),
+      (Icons.home_outlined, context.tr('الرئيسية', 'Home')),
       (Icons.grid_view_rounded, context.tr('الأقسام', 'Shop')),
       (Icons.shopping_bag_outlined, context.tr('السلة', 'Cart')),
       (Icons.inventory_2_outlined, context.tr('طلباتي', 'Orders')),
@@ -180,48 +180,48 @@ class _Shell extends ConsumerWidget {
     return Scaffold(
       extendBody: true,
       body: shell,
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Container(
-          height: 68,
-          decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(24)),
-          child: Row(
-            children: [
-              for (var i = 0; i < tabs.length; i++)
-                Expanded(
-                  child: Semantics(
-                    selected: shell.currentIndex == i,
-                    button: true,
-                    label: tabs[i].$2,
-                    child: InkResponse(
-                      onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Badge(
-                            isLabelVisible: i == 2 && count > 0,
-                            label: Text('$count', style: const TextStyle(color: C.ink, fontWeight: FontWeight.w700)),
-                            backgroundColor: C.accent,
-                            child: Icon(tabs[i].$1,
-                                size: 22, color: shell.currentIndex == i ? C.accent : const Color(0xFFC9D3D0)),
-                          ),
-                          const SizedBox(height: 3),
-                          ExcludeSemantics(
-                            child: Text(
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.line))),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                for (var i = 0; i < tabs.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: shell.currentIndex == i,
+                      button: true,
+                      label: i == 2 && count > 0 ? '${tabs[i].$2} $count' : tabs[i].$2,
+                      excludeSemantics: true,
+                      child: InkResponse(
+                        onTap: () => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Badge(
+                              isLabelVisible: i == 2 && count > 0,
+                              label: Text('$count', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                              backgroundColor: C.accentText,
+                              child: Icon(tabs[i].$1, size: 24, color: shell.currentIndex == i ? C.ink : C.faint),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
                               tabs[i].$2,
                               style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: shell.currentIndex == i ? C.accent : const Color(0xFFC9D3D0),
+                                fontSize: 11.5,
+                                fontWeight: shell.currentIndex == i ? FontWeight.w700 : FontWeight.w500,
+                                color: shell.currentIndex == i ? C.ink : C.faint,
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -230,7 +230,7 @@ class _Shell extends ConsumerWidget {
 }
 
 /// Bottom padding so scrolling content clears the floating tab bar.
-const double kTabBarClearance = 130;
+const double kTabBarClearance = 96;
 
 /// Exact height the floating tab bar covers at the bottom (bar + its margin + phone's gesture area).
 double tabBarSpace(BuildContext context) {
@@ -238,8 +238,8 @@ double tabBarSpace(BuildContext context) {
   // (inside the shell, padding.bottom is the real height the tab bar covers).
   final view = MediaQuery.viewPaddingOf(context).bottom;
   final sys = View.of(context).viewPadding.bottom / View.of(context).devicePixelRatio;
-  final inset = [view, sys, 12.0].reduce((a, b) => a > b ? a : b);
+  final inset = [view, sys, 0.0].reduce((a, b) => a > b ? a : b);
   final fromBar = MediaQuery.paddingOf(context).bottom;
-  final calc = 68 + inset;
+  final calc = 57 + inset;
   return fromBar > calc ? fromBar : calc;
 }

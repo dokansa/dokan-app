@@ -408,3 +408,62 @@ final categoryTreeProvider = FutureProvider<Map<int, List<Category>>>((ref) asyn
     for (final e in byParent.entries) e.key: e.value.where(has).toList(),
   };
 });
+
+// ---------------------------------------------------------------- interests ("مختار لك")
+
+/// What this customer seems to care about, worked out on the phone from their own activity:
+/// what they searched for, opened and bought, and the pet they picked. Nothing leaves the phone
+/// except the normal product queries.
+class Interests {
+  const Interests({this.searches = const [], this.categories = const []});
+
+  /// Latest searches first.
+  final List<String> searches;
+
+  /// Store categories, strongest interest first.
+  final List<int> categories;
+
+  bool get isEmpty => searches.isEmpty && categories.isEmpty;
+}
+
+final interestsProvider = FutureProvider<Interests>((ref) async {
+  final searches = ref.watch(recentSearchesProvider).where((q) => q.trim().length > 1).take(3).toList();
+  final config = ref.watch(configProvider).valueOrNull;
+  final topLevel = {for (final c in config?.categories ?? const <Category>[]) c.id};
+  final weights = <int, double>{};
+  void count(List<Product> list, double w) {
+    for (final p in list) {
+      for (final c in p.categoryIds) {
+        // Specific shelves ("رمل قطط") say more than the big ones ("القطط").
+        weights[c] = (weights[c] ?? 0) + (topLevel.contains(c) ? w * 0.3 : w);
+      }
+    }
+  }
+
+  try {
+    count(await ref.watch(recentlyViewedProductsProvider.future), 1);
+  } catch (_) {}
+  try {
+    count(await ref.watch(purchasedProductsProvider.future), 2);
+  } catch (_) {}
+  final pet = ref.watch(selectedPetProvider);
+  final petCat = pet == null ? null : config?.petCategories[pet.kind];
+  if (petCat != null && petCat > 0) weights[petCat] = (weights[petCat] ?? 0) + 1.5;
+  final cats = (weights.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).map((e) => e.key).take(4).toList();
+  return Interests(searches: searches, categories: cats);
+});
+
+/// Products for the customer's latest search, ranked by the store's smart search.
+final becauseSearchedProvider = FutureProvider<(String, List<Product>)?>((ref) async {
+  final searches = ref.watch(recentSearchesProvider).where((q) => q.trim().length > 1).toList();
+  if (searches.isEmpty) return null;
+  final q = searches.first;
+  try {
+    final r = await ref.watch(appApiProvider).search(q);
+    if (r.productIds.isEmpty) return null;
+    final list = await ref.watch(productsByIdsProvider(idsKey(r.productIds.take(12))).future);
+    return list.isEmpty ? null : (q, list);
+  } catch (_) {
+    return null;
+  }
+});

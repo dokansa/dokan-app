@@ -431,8 +431,8 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
                                 style: const TextStyle(color: C.muted)))
                         : GridView.builder(
                             controller: _scroll,
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 40),
-                            gridDelegate: productGridDelegate(context),
+                            padding: const EdgeInsets.fromLTRB(4, 4, 4, 40),
+                            gridDelegate: productGridDelegate(context, gap: 4),
                             itemCount: _items.length,
                             itemBuilder: (_, i) => ProductCard(_items[i], index: i, width: null),
                           ),
@@ -469,33 +469,28 @@ class OffersHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(colors: [kSale, C.accentStrong]),
-      ),
+      width: double.infinity,
+      color: kSale,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Row(
         children: [
-          const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: Colors.white, size: 30)),
-          const SizedBox(width: 8),
+          const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: Colors.white, size: 26)),
+          const SizedBox(width: 4),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(context.tr('عروض اليوم', "Today's deals"),
-                    style: display(18, weight: FontWeight.w800, color: Colors.white)),
-                const SizedBox(height: 2),
-                Text(context.tr('أسعار مخفضة لفترة محدودة', 'Reduced prices for a limited time'),
-                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                Text(context.tr('عروض فلاش', 'Flash deals'),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white)),
+                Text(context.tr('أسعار مخفضة اليوم فقط', 'Reduced prices, today only'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5)),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(context.tr('ينتهي خلال', 'Ends in'),
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(context.tr('تنتهي الليلة', 'Ends tonight'), style: const TextStyle(color: Colors.white, fontSize: 12)),
               const SizedBox(height: 4),
               const MidnightCountdown(dark: false),
             ],

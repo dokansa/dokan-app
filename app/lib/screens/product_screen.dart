@@ -108,7 +108,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     final images = shown.images.isNotEmpty ? shown.images : p.images;
     final top = MediaQuery.paddingOf(context).top;
     final pct = shown.discountPercent;
-    const band = SizedBox(height: 8, child: ColoredBox(color: Color(0xFFF4F4F2)));
+    const band = SizedBox(height: 8, child: ColoredBox(color: C.ground));
 
     return Scaffold(
       backgroundColor: C.surface,
@@ -159,9 +159,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
               if (pct > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(colors: [kSale, C.accentStrong]),
-                  ),
+                  color: kSale,
                   child: Row(
                     children: [
                       const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: Colors.white, size: 20)),
@@ -258,17 +256,17 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                               selected: _variation?.id == v.id,
                               button: true,
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(18),
                                 onTap: () => _pick(v),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 150),
                                   constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: _variation?.id == v.id ? const Color(0xFFF4F4F2) : C.surface,
-                                    borderRadius: BorderRadius.circular(8),
+                                    color: C.surface,
+                                    borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
-                                      color: _variation?.id == v.id ? C.ink : const Color(0xFFDDDDD8),
+                                      color: _variation?.id == v.id ? C.ink : const Color(0xFFD9D9D9),
                                       width: _variation?.id == v.id ? 2 : 1,
                                     ),
                                   ),
@@ -310,7 +308,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                         const Spacer(),
                         Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: const Color(0xFFDDDDD8)),
+                            border: Border.all(color: const Color(0xFFD9D9D9)),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -429,7 +427,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
               style: FilledButton.styleFrom(
                 backgroundColor: _added ? C.primarySoft : C.primary,
                 minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
               ),
               onPressed: _adding || !shown.inStock ? null : (_added ? () => context.go('/cart') : _add),
               child: _adding
@@ -498,7 +496,7 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ExcludeSemantics(child: Icon(icon, color: C.primary, size: 22)),
+          ExcludeSemantics(child: Icon(icon, color: C.brand, size: 22)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -621,7 +619,7 @@ class _Similar extends ConsumerWidget {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.all(4),
             gridDelegate: productGridDelegate(context),
             itemCount: list.length,
             itemBuilder: (_, i) => ProductCard(list[i], index: i, width: null, key: ValueKey('sim-${list[i].id}')),

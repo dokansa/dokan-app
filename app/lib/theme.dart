@@ -3,19 +3,25 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Colors taken from the approved design canvas.
 class C {
-  static const ground = Color(0xFFF5F4EF);
+  static const ground = Color(0xFFF6F6F6);
   static const surface = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF13201F);
-  static const muted = Color(0xFF5B6664);
-  static const faint = Color(0xFF8A9693);
-  static const line = Color(0xFFEDEBE4);
-  static const primary = Color(0xFF0E4A43);
-  static const primaryDeep = Color(0xFF08302B);
-  static const primarySoft = Color(0xFF165B52);
+  static const ink = Color(0xFF121212);
+  static const muted = Color(0xFF6E6E6E);
+  static const faint = Color(0xFF767676);
+  static const line = Color(0xFFEFEFEF);
+  /// Buttons and selected states: black, like the big marketplace apps.
+  static const primary = Color(0xFF121212);
+  static const primaryDeep = Color(0xFF000000);
+  static const primarySoft = Color(0xFF3A3A3A);
   static const accent = Color(0xFFFF8A3D);
   static const accentStrong = Color(0xFFF2711C);
-  static const accentText = Color(0xFFB8470A);
-  static const mint = Color(0xFFDCEBE6);
+  /// Sale red: discounts and sale prices only.
+  static const accentText = Color(0xFFD2381A);
+
+  /// Dokan green: the brand and information strips (delivery, genuine products).
+  static const brand = Color(0xFF0E4A43);
+  static const brandWash = Color(0xFFEEF5F3);
+  static const mint = Color(0xFFEEF5F3);
   static const peach = Color(0xFFFFE6D3);
   static const peachDeep = Color(0xFFFFD4B3);
   static const lilac = Color(0xFFE6E9F7);
@@ -23,17 +29,19 @@ class C {
   static const sand = Color(0xFFF3E9D6);
   static const success = Color(0xFF1F9D6B);
 
-  static const tints = [peach, mint, lilac, sky, sand];
+  /// Photo backgrounds: one soft grey, so product photos sit on a calm, even wall.
+  static const photo = Color(0xFFF6F6F6);
+  static const tints = [photo, photo, photo, photo, photo];
 }
 
 class R {
-  static const card = 20.0;
-  static const button = 16.0;
+  static const card = 10.0;
+  static const button = 6.0;
   static const chip = 999.0;
 }
 
 TextStyle display(double size, {FontWeight weight = FontWeight.w600, Color color = C.ink}) =>
-    GoogleFonts.readexPro(fontSize: size, fontWeight: weight, color: color, height: 1.3);
+    GoogleFonts.ibmPlexSansArabic(fontSize: size, fontWeight: weight, color: color, height: 1.3);
 
 ThemeData buildTheme() {
   final base = ThemeData(
@@ -53,7 +61,7 @@ ThemeData buildTheme() {
   return base.copyWith(
     textTheme: text,
     appBarTheme: AppBarTheme(
-      backgroundColor: C.ground,
+      backgroundColor: C.surface,
       foregroundColor: C.ink,
       elevation: 0,
       scrolledUnderElevation: 0,

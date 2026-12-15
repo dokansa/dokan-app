@@ -127,10 +127,13 @@ class PriceText extends StatelessWidget {
 }
 
 class ProductCard extends ConsumerStatefulWidget {
-  const ProductCard(this.product, {super.key, this.index = 0, this.width = 160});
+  const ProductCard(this.product, {super.key, this.index = 0, this.width = 160, this.imageHeight});
   final Product product;
   final int index;
   final double? width;
+
+  /// Fixed photo height (for the staggered "for you" wall); null = square photo.
+  final double? imageHeight;
 
   @override
   ConsumerState<ProductCard> createState() => _ProductCardState();
@@ -160,97 +163,88 @@ class _ProductCardState extends ConsumerState<ProductCard> {
   Widget build(BuildContext context) {
     final p = widget.product;
     final pct = p.discountPercent;
-    return SizedBox(
-      width: widget.width,
-      child: Material(
-        color: C.surface,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push('/product/${p.id}'),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(
-                      color: const Color(0xFFF7F7F5),
-                      child: NetImage(p.image, tint: const Color(0xFFF7F7F5), radius: 0, padding: 6),
-                    ),
-                    if (pct > 0) PositionedDirectional(top: 6, start: 6, child: DiscountTag(pct)),
-                    if (p.lowStock > 0)
-                      PositionedDirectional(
-                        bottom: 0,
-                        start: 0,
-                        end: 0,
-                        child: Container(
-                          color: kSale.withValues(alpha: 0.9),
-                          padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
-                          child: Text(
-                            context.tr('باقي ${p.lowStock} فقط', 'Only ${p.lowStock} left'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+    final photo = Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: C.photo, child: NetImage(p.image, tint: C.photo, radius: 0, padding: 10)),
+        if (pct > 0) PositionedDirectional(top: 0, start: 0, child: DiscountTag(pct)),
+        if (p.lowStock > 0)
+          PositionedDirectional(
+            bottom: 0,
+            start: 0,
+            end: 0,
+            child: Container(
+              color: const Color(0xC7121212),
+              padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 6),
+              child: Text(
+                context.tr('باقي ${p.lowStock} فقط', 'Only ${p.lowStock} left'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 2, 2),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(p.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.35, color: C.ink)),
-                      Row(
-                        children: [
-                          Expanded(child: SalePrice(p, size: 15, inline: false)),
-                          Semantics(
-                            button: true,
-                            label: context.tr('أضف ${p.name} للسلة', 'Add ${p.name} to cart'),
-                            child: InkResponse(
-                              onTap: _busy ? null : _quickAdd,
-                              radius: 24,
-                              child: SizedBox(
-                                width: 44,
-                                height: 44,
-                                child: Center(
-                                  child: Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: C.ink, width: 1.4),
-                                    ),
-                                    child: _busy
-                                        ? const Padding(
-                                            padding: EdgeInsets.all(7),
-                                            child: CircularProgressIndicator(strokeWidth: 2, color: C.ink),
-                                          )
-                                        : const Icon(Icons.add_shopping_cart_rounded, color: C.ink, size: 17),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+            ),
+          ),
+      ],
+    );
+    final info = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 6, 2, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(p.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1.4, color: C.ink)),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(child: SalePrice(p, size: 15)),
+              Semantics(
+                button: true,
+                label: context.tr('أضف ${p.name} للسلة', 'Add ${p.name} to cart'),
+                excludeSemantics: true,
+                child: InkResponse(
+                  onTap: _busy ? null : _quickAdd,
+                  radius: 22,
+                  child: SizedBox(
+                    width: 44,
+                    height: 40,
+                    child: Center(
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.ink, width: 1.4)),
+                        child: _busy
+                            ? const Padding(padding: EdgeInsets.all(7), child: CircularProgressIndicator(strokeWidth: 2, color: C.ink))
+                            : const Icon(Icons.add_shopping_cart_outlined, color: C.ink, size: 16),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ],
           ),
+        ],
+      ),
+    );
+    return SizedBox(
+      width: widget.width,
+      child: Material(
+        color: C.surface,
+        child: InkWell(
+          onTap: () => context.push('/product/${p.id}'),
+          child: widget.imageHeight != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [SizedBox(height: widget.imageHeight, child: photo), info],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [AspectRatio(aspectRatio: 1, child: photo), Expanded(child: info)],
+                ),
         ),
       ),
     );

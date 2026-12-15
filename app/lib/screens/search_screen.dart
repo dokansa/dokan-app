@@ -297,7 +297,7 @@ class _ResultsState extends ConsumerState<_Results> {
             loading: () => const SliverToBoxAdapter(child: LoadingBox()),
             error: (e, _) => SliverToBoxAdapter(child: ErrorBox(e)),
             data: (list) => SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 20),
               sliver: SliverGrid(
                 gridDelegate: productGridDelegate(context),
                 delegate: SliverChildBuilderDelegate(
@@ -339,7 +339,7 @@ class _FallbackResults extends ConsumerWidget {
               ),
             )
           : GridView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 40),
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 40),
               gridDelegate: productGridDelegate(context),
               itemCount: list.length,
               itemBuilder: (_, i) => ProductCard(list[i], index: i, width: null),

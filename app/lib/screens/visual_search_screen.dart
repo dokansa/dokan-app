@@ -210,7 +210,7 @@ class _VisualSearchState extends ConsumerState<VisualSearchScreen> {
             loading: () => const SliverToBoxAdapter(child: LoadingBox()),
             error: (e, _) => SliverToBoxAdapter(child: ErrorBox(e)),
             data: (list) => SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 30),
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 30),
               sliver: SliverGrid(
                 gridDelegate: productGridDelegate(context),
                 delegate: SliverChildBuilderDelegate(

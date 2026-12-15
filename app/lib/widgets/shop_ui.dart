@@ -16,12 +16,12 @@ const kSale = C.accentText;
 /// Height of the text area under a product card photo, grown with the phone's text size.
 double cardInfoHeight(BuildContext context) {
   final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6);
-  return 104 * scale;
+  return 92 * scale;
 }
 
 /// Product grid that sizes itself from the space it really gets (works beside side rails too):
 /// two columns on phones, more on wide screens; each cell is the square photo + the text area.
-SliverGridDelegate productGridDelegate(BuildContext context, {double gap = 10}) =>
+SliverGridDelegate productGridDelegate(BuildContext context, {double gap = 4}) =>
     ProductGridDelegate(infoHeight: cardInfoHeight(context), gap: gap);
 
 class ProductGridDelegate extends SliverGridDelegate {
@@ -57,12 +57,14 @@ class DiscountTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: large ? 8 : 6, vertical: large ? 3 : 2),
-      decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(4)),
+      padding: EdgeInsets.symmetric(horizontal: large ? 7 : 6, vertical: large ? 2 : 2),
+      decoration: large
+          ? BoxDecoration(border: Border.all(color: kSale), color: C.surface)
+          : const BoxDecoration(color: kSale),
       child: Text(
         '-$percent%',
         textDirection: TextDirection.ltr,
-        style: TextStyle(color: Colors.white, fontSize: large ? 13 : 11, fontWeight: FontWeight.w800, height: 1.2),
+        style: TextStyle(color: large ? kSale : Colors.white, fontSize: large ? 13 : 12, fontWeight: FontWeight.w700, height: 1.2),
       ),
     );
   }
@@ -82,14 +84,14 @@ class SalePrice extends StatelessWidget {
       product.price.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: display(size, weight: FontWeight.w800, color: sale ? kSale : C.ink),
+      style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: sale ? kSale : C.ink, height: 1.2),
     );
     if (!sale) return now;
     final was = Text(
       product.regularPrice.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: size * 0.72, color: C.muted, decoration: TextDecoration.lineThrough),
+      style: TextStyle(fontSize: (size * 0.72).clamp(12, 40).toDouble(), color: C.faint, decoration: TextDecoration.lineThrough),
     );
     if (!inline) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [now, was]);

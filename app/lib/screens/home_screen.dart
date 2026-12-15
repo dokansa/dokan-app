@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,8 +16,22 @@ import '../widgets/permission_prompts.dart';
 import '../widgets/product_rail.dart';
 import '../widgets/shop_ui.dart';
 
-/// Home in the big-marketplace style: sticky search with pet tabs, full-width banners,
-/// round categories, daily flash deals with a countdown, rails, and an endless "for you" grid.
+/// One place the "for you" wall takes products from: a past search, a category they like, or best sellers.
+class _Source {
+  _Source.search(this.ids) : category = null;
+  _Source.category(this.category) : ids = null;
+  _Source.popular()
+      : category = null,
+        ids = null;
+  final List<int>? ids; // ranked ids from the smart search
+  final int? category;
+  int page = 1;
+  bool done = false;
+}
+
+/// Home (direction 1 · "the wall"): sticky search with pet tabs, a thin info strip, round
+/// categories, flash deals with a countdown, then an endless staggered "for you" wall that
+/// follows what this customer searched for, opened and bought.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -27,47 +40,86 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  /// Selected pet tab (a store category), null = everything.
   int? _tab;
-
-  // Endless "for you" grid, one page at a time (light on the store).
   final _forYou = <Product>[];
-  int _page = 1;
-  int _pages = 1;
+  final _seen = <int>{};
+  List<_Source> _sources = [];
+  int _next = 0;
   bool _loading = false;
+  bool _finished = false;
   Object? _error;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore(reset: true));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reset());
   }
 
-  Future<void> _loadMore({bool reset = false}) async {
-    if (_loading) return;
-    if (!reset && _page > _pages) return;
+  /// Builds the list of sources from the customer's interests, then loads the first screens.
+  Future<void> _reset() async {
+    setState(() {
+      _forYou.clear();
+      _seen.clear();
+      _sources = [];
+      _next = 0;
+      _finished = false;
+      _error = null;
+    });
+    final sources = <_Source>[];
+    if (_tab != null) {
+      sources.add(_Source.category(_tab));
+    } else {
+      Interests interests = const Interests();
+      try {
+        interests = await ref.read(interestsProvider.future);
+      } catch (_) {}
+      for (final q in interests.searches.take(2)) {
+        try {
+          final r = await ref.read(appApiProvider).search(q);
+          if (r.productIds.isNotEmpty) sources.add(_Source.search(r.productIds));
+        } catch (_) {}
+      }
+      for (final c in interests.categories.take(3)) {
+        sources.add(_Source.category(c));
+      }
+      sources.add(_Source.popular());
+    }
+    if (!mounted) return;
+    _sources = sources;
+    await _loadMore();
+    await _loadMore();
+  }
+
+  /// One request at a time, taking turns between the sources (light on the store).
+  Future<void> _loadMore() async {
+    if (_loading || _finished || _sources.isEmpty) return;
+    final open = _sources.where((s) => !s.done).toList();
+    if (open.isEmpty) {
+      setState(() => _finished = true);
+      return;
+    }
+    final src = open[_next % open.length];
+    _next++;
     setState(() {
       _loading = true;
       _error = null;
-      if (reset) {
-        _forYou.clear();
-        _page = 1;
-        _pages = 1;
-      }
     });
     try {
-      final (list, pages) = await ref.read(storeApiProvider).products(
-            category: _tab,
-            orderBy: 'popularity',
-            page: _page,
-          );
+      final store = ref.read(storeApiProvider);
+      List<Product> list;
+      if (src.ids != null) {
+        final from = (src.page - 1) * 10;
+        final ids = src.ids!.skip(from).take(10).toList();
+        list = ids.isEmpty ? const [] : (await store.products(include: ids, perPage: 10)).$1;
+        if (from + 10 >= src.ids!.length) src.done = true;
+      } else {
+        final (l, pages) = await store.products(category: src.category, orderBy: 'popularity', page: src.page, perPage: 10);
+        list = l;
+        if (src.page >= pages) src.done = true;
+      }
+      src.page++;
       if (!mounted) return;
-      final seen = _forYou.map((p) => p.id).toSet();
-      setState(() {
-        _forYou.addAll(list.where((p) => seen.add(p.id)));
-        _pages = pages;
-        _page++;
-      });
+      setState(() => _forYou.addAll(list.where((p) => _seen.add(p.id))));
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -78,7 +130,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _pickTab(int? id) {
     if (_tab == id) return;
     setState(() => _tab = id);
-    _loadMore(reset: true);
+    _reset();
   }
 
   Future<void> _refresh() async {
@@ -90,10 +142,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.invalidate(offersProvider);
     ref.invalidate(purchasedProductsProvider);
     ref.invalidate(recentlyViewedProductsProvider);
-    await Future.wait([
-      ref.read(cartProvider.notifier).refresh(),
-      _loadMore(reset: true),
-    ]);
+    ref.invalidate(interestsProvider);
+    ref.invalidate(becauseSearchedProvider);
+    await ref.read(cartProvider.notifier).refresh();
+    await _reset();
   }
 
   @override
@@ -110,50 +162,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final popular = config.valueOrNull?.popularSearches ?? const <String>[];
     final tabs = config.valueOrNull?.petCategories ?? const <String, int>{};
     final banners = config.valueOrNull?.banners ?? const <PromoBanner>[];
+    final because = ref.watch(becauseSearchedProvider).valueOrNull;
+    const band = SizedBox(height: 8, child: ColoredBox(color: C.ground));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F6F4),
+      backgroundColor: C.surface,
       body: NotificationListener<ScrollNotification>(
         onNotification: (n) {
-          if (n.metrics.axis == Axis.vertical && n.metrics.pixels > n.metrics.maxScrollExtent - 900) _loadMore();
+          if (n.metrics.axis == Axis.vertical && n.metrics.pixels > n.metrics.maxScrollExtent - 1000) _loadMore();
           return false;
         },
         child: RefreshIndicator(
-          color: C.primary,
+          color: C.ink,
           edgeOffset: MediaQuery.paddingOf(context).top + 150,
           onRefresh: _refresh,
           child: CustomScrollView(
             slivers: [
-              _HomeHeader(
-                tabs: tabs,
-                selected: _tab,
-                onTab: _pickTab,
-                whatsapp: config.valueOrNull?.whatsapp ?? '',
-              ),
-              if (banners.isNotEmpty) SliverToBoxAdapter(child: _Banners(banners: banners)),
-              const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 10), child: TrustStrip())),
-              SliverToBoxAdapter(
-                child: config.when(
-                  data: (c) => _CategoryGrid(categories: c.categories),
-                  loading: () => const LoadingBox(height: 180),
-                  error: (e, _) => ErrorBox(e, onRetry: () => ref.invalidate(configProvider)),
-                ),
-              ),
+              _HomeHeader(tabs: tabs, selected: _tab, onTab: _pickTab, whatsapp: config.valueOrNull?.whatsapp ?? ''),
               SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (pets.isNotEmpty) ...[const SizedBox(height: 8), _PetSwitcher(pets: pets, selected: pet)],
+                    const _InfoStrip(),
+                    if (banners.isNotEmpty) _Banners(banners: banners),
+                    config.when(
+                      data: (c) => _CategoryRow(categories: c.categories),
+                      loading: () => const LoadingBox(height: 100),
+                      error: (e, _) => ErrorBox(e, onRetry: () => ref.invalidate(configProvider)),
+                    ),
+                    if (pets.isNotEmpty) ...[const SizedBox(height: 4), _PetSwitcher(pets: pets, selected: pet)],
                     if (pet != null) _ReorderCard(pet: pet),
-                    if (pet == null) ...[const SizedBox(height: 12), const _AddPetCard()],
+                    if (pet == null) const _AddPetCard(),
+                    const SizedBox(height: 10),
+                    band,
                     const _FlashDeals(),
-                    if (pet != null)
+                    band,
+                    if (because != null)
                       ProductRail(
-                        title: context.tr('مختار لـ${pet.name}', 'Picked for ${pet.name}'),
-                        icon: Icons.pets_rounded,
-                        products: ref.watch(forPetProvider),
-                        onRetry: () => ref.invalidate(forPetProvider),
+                        title: context.tr('لأنك بحثت عن «${because.$1}»', 'Because you searched “${because.$1}”'),
+                        icon: Icons.search_rounded,
+                        products: AsyncData(because.$2),
+                        action: context.tr('المزيد', 'More'),
+                        onAction: () => context.push('/search?q=${Uri.encodeComponent(because.$1)}'),
                       ),
+                    const _RecentlyViewed(),
                     ProductRail(
                       title: context.tr('اشتريته قبل', 'Buy again'),
                       icon: Icons.autorenew_rounded,
@@ -167,42 +219,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       products: ref.watch(bestSellersProvider),
                       action: context.tr('المزيد', 'More'),
                       onAction: () => context.push('/best-sellers${petCat == null ? '' : '?cat=$petCat'}'),
-                      hideWhenEmpty: false,
                       onRetry: () => ref.invalidate(bestSellersProvider),
                     ),
-                    const _RecentlyViewed(),
-                    ProductRail(
-                      title: context.tr('وصل حديثاً$forKind', 'New arrivals$forKind'),
-                      icon: Icons.fiber_new_rounded,
-                      products: ref.watch(newArrivalsProvider),
-                      action: context.tr('المزيد', 'More'),
-                      onAction: () => context.push('/new${petCat == null ? '' : '?cat=$petCat'}'),
-                    ),
                     if (popular.isNotEmpty) _PopularSearches(items: popular),
-                    const SizedBox(height: 18),
-                    ShopSectionTitle(context.tr('مختار لك', 'For you'), icon: Icons.favorite_rounded),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 14),
+                    band,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Column(
+                        children: [
+                          Text(context.tr('مختار لك', 'For you'), textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          if (_tab == null && (ref.watch(interestsProvider).valueOrNull?.isEmpty == false))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(context.tr('حسب اللي تبحث عنه وتشوفه', 'Based on what you search and view'),
+                                  style: const TextStyle(fontSize: 12, color: C.muted)),
+                            ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                sliver: SliverGrid(
-                  gridDelegate: productGridDelegate(context),
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => ProductCard(_forYou[i], index: i, width: null, key: ValueKey('fy-${_forYou[i].id}')),
-                    childCount: _forYou.length,
-                  ),
-                ),
-              ),
+              SliverToBoxAdapter(child: _Wall(products: _forYou)),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.only(top: 12, bottom: kTabBarClearance),
+                  padding: const EdgeInsets.only(top: 12, bottom: kTabBarClearance),
                   child: _loading
                       ? const LoadingBox(height: 60)
                       : _error != null
                           ? ErrorBox(_error!, onRetry: _loadMore)
-                          : _page > _pages && _forYou.isNotEmpty
+                          : _finished && _forYou.isNotEmpty
                               ? Center(
                                   child: Text(context.tr('شفت كل المنتجات', "You've seen everything"),
                                       style: const TextStyle(color: C.muted, fontSize: 13)),
@@ -218,7 +266,48 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Sticky top: logo + quick actions, the search bar, and the pet tabs.
+/// Staggered two-column wall: photos of different heights, 4px gaps on soft grey.
+class _Wall extends StatelessWidget {
+  const _Wall({required this.products});
+  final List<Product> products;
+
+  @override
+  Widget build(BuildContext context) {
+    if (products.isEmpty) return const SizedBox.shrink();
+    final w = MediaQuery.sizeOf(context).width;
+    final cols = w >= 600 ? 3 : 2;
+    final cell = (w - 4.0 * (cols + 1)) / cols;
+    final columns = List.generate(cols, (_) => <Widget>[]);
+    for (var i = 0; i < products.length; i++) {
+      final c = i % cols;
+      final row = i ~/ cols;
+      // Every third photo in a column is taller, so the two columns drift like a real wall.
+      final tall = (row + c) % 3 == 0;
+      columns[c].add(Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: ProductCard(products[i],
+            index: i, width: null, imageHeight: tall ? cell * 1.22 : cell, key: ValueKey('fy-${products[i].id}')),
+      ));
+    }
+    return ColoredBox(
+      color: C.ground,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var c = 0; c < cols; c++) ...[
+              if (c > 0) const SizedBox(width: 4),
+              Expanded(child: Column(children: columns[c])),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Sticky top: logo + quick actions, the search bar (with photo search), the pet tabs.
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({required this.tabs, required this.selected, required this.onTab, required this.whatsapp});
   final Map<String, int> tabs;
@@ -246,9 +335,10 @@ class _HomeHeader extends StatelessWidget {
       backgroundColor: C.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      scrolledUnderElevation: 0.5,
-      toolbarHeight: 54,
-      titleSpacing: 12,
+      scrolledUnderElevation: 0,
+      toolbarHeight: 50,
+      titleSpacing: 14,
+      centerTitle: false,
       title: Semantics(
         label: context.tr('دكان السعودية', 'Dokan Saudi'),
         child: Image.asset('assets/brand/wordmark-2026.png', height: 34, filterQuality: FilterQuality.high),
@@ -273,18 +363,19 @@ class _HomeHeader extends StatelessWidget {
             );
             if (!ok && context.mounted) context.push('/support');
           },
-          icon: const Icon(Icons.support_agent_rounded, color: C.ink),
+          icon: const Icon(Icons.support_agent_outlined, color: C.ink),
         ),
         const SizedBox(width: 4),
       ],
       bottom: PreferredSize(
-        preferredSize: Size.fromHeight(hasTabs ? 104 : 60),
+        preferredSize: Size.fromHeight(hasTabs ? 100 : 56),
         child: Column(
           children: [
-            const Padding(padding: EdgeInsets.fromLTRB(12, 2, 12, 8), child: _SearchBar()),
+            const Padding(padding: EdgeInsets.fromLTRB(14, 2, 14, 6), child: _SearchBar()),
             if (hasTabs)
-              SizedBox(
+              Container(
                 height: 44,
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -317,63 +408,330 @@ class _Tab extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minWidth: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: on ? C.ink : Colors.transparent, width: 2.5)),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: on ? FontWeight.w800 : FontWeight.w500,
-              color: on ? C.ink : C.muted,
-            ),
-          ),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? C.ink : Colors.transparent, width: 2.5))),
+          child: Text(label,
+              style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w700 : FontWeight.w400, color: on ? C.ink : C.muted)),
         ),
       ),
     );
   }
 }
 
+/// Outlined search pill: hint, photo search, black "بحث" button.
 class _SearchBar extends StatelessWidget {
   const _SearchBar();
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: context.tr('ابحث في المتجر', 'Search the store'),
-      child: Material(
-        color: const Color(0xFFF2F2F0),
-        borderRadius: BorderRadius.circular(R.chip),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(R.chip),
-          onTap: () => context.push('/search'),
-          child: SizedBox(
-            height: 46,
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                const ExcludeSemantics(child: Icon(Icons.search_rounded, color: C.muted)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ExcludeSemantics(
-                    child: Text(context.tr('وش تدور؟ أكل، رمل، ألعاب…', 'What are you looking for?'),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 14.5)),
-                  ),
+    return Container(
+      height: 42,
+      decoration: BoxDecoration(border: Border.all(color: C.ink, width: 1.6), borderRadius: BorderRadius.circular(21)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: context.tr('ابحث في المتجر', 'Search the store'),
+              excludeSemantics: true,
+              child: InkWell(
+                borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(21)),
+                onTap: () => context.push('/search'),
+                child: Row(
+                  children: [
+                    const SizedBox(width: 12),
+                    const Icon(Icons.search_rounded, color: C.muted, size: 20),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(context.tr('رمل قطط، أكل جاف، ألعاب…', 'Cat litter, dry food, toys…'),
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.faint, fontSize: 14)),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: context.tr('البحث بالصورة', 'Search by photo'),
-                  icon: const Icon(Icons.photo_camera_outlined, color: C.ink),
-                  onPressed: () => context.push('/search-photo'),
-                ),
-                const SizedBox(width: 2),
-              ],
+              ),
             ),
           ),
-        ),
+          IconButton(
+            tooltip: context.tr('البحث بالصورة', 'Search by photo'),
+            icon: const Icon(Icons.photo_camera_outlined, color: C.ink, size: 22),
+            onPressed: () => context.push('/search-photo'),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 4),
+            child: Material(
+              color: C.ink,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => context.push('/search'),
+                child: SizedBox(
+                  height: 32,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      child: Text(context.tr('بحث', 'Search'),
+                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Thin green strip: delivery and genuine products (Dokan green = information).
+class _InfoStrip extends StatelessWidget {
+  const _InfoStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(IconData i, String t) => Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(child: Icon(i, size: 16, color: C.brand)),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(t,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.brand, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+        );
+    return Container(
+      color: C.brandWash,
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          item(Icons.local_shipping_outlined, context.tr('توصيل الرياض 24–48 ساعة', 'Riyadh delivery in 24–48h')),
+          const SizedBox(width: 14),
+          item(Icons.verified_outlined, context.tr('منتجات أصلية', 'Genuine products')),
+        ],
+      ),
+    );
+  }
+}
+
+/// Round category shortcuts in one sideways row, on soft-grey circles.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.categories});
+  final List<Category> categories;
+
+  @override
+  Widget build(BuildContext context) {
+    if (categories.isEmpty) return const SizedBox.shrink();
+    final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.6);
+    return SizedBox(
+      height: 62 + 8 + 34 * scale + 20,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+        itemCount: categories.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final c = categories[i];
+          return Semantics(
+            button: true,
+            label: c.name,
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => context.push('/category/${c.id}?name=${Uri.encodeComponent(c.name)}'),
+              child: SizedBox(
+                width: 66,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: const BoxDecoration(color: C.photo, shape: BoxShape.circle),
+                      child: NetImage(c.image, tint: C.photo, radius: 0, padding: 6),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(c.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, height: 1.25)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Banners from the store settings (only shown when the store has some).
+class _Banners extends StatefulWidget {
+  const _Banners({required this.banners});
+  final List<PromoBanner> banners;
+
+  @override
+  State<_Banners> createState() => _BannersState();
+}
+
+class _BannersState extends State<_Banners> {
+  final _controller = PageController();
+  Timer? _auto;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.banners.length > 1) {
+      _auto = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (!mounted || !_controller.hasClients || MediaQuery.disableAnimationsOf(context)) return;
+        _controller.animateToPage((_page + 1) % widget.banners.length,
+            duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 2.4,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: widget.banners.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) {
+              final b = widget.banners[i];
+              return Semantics(
+                button: b.link.isNotEmpty,
+                label: b.title,
+                child: GestureDetector(
+                  onTap: () {
+                    if (b.link.startsWith('/')) context.push(b.link);
+                  },
+                  child: NetImage(b.image, tint: C.photo, radius: 0, padding: 0, fit: BoxFit.cover),
+                ),
+              );
+            },
+          ),
+          if (widget.banners.length > 1)
+            PositionedDirectional(
+              bottom: 8,
+              start: 0,
+              end: 0,
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < widget.banners.length; i++)
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: i == _page ? 14 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i == _page ? Colors.white : Colors.white.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Flash deals: bolt + title + live countdown + "more", then compact square deals.
+class _FlashDeals extends ConsumerWidget {
+  const _FlashDeals();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offers = ref.watch(offersProvider);
+    final list = offers.valueOrNull;
+    if (offers.hasError || (offers.hasValue && (list == null || list.isEmpty))) return const SizedBox.shrink();
+    final deals = [...?list]..sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 2),
+          child: Row(
+            children: [
+              const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: kSale, size: 22)),
+              const SizedBox(width: 4),
+              Text(context.tr('عروض فلاش', 'Flash deals'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 8),
+              const MidnightCountdown(),
+              const Spacer(),
+              TextButton(
+                onPressed: () => context.push('/offers'),
+                style: TextButton.styleFrom(foregroundColor: C.muted, minimumSize: const Size(48, 44)),
+                child: Text(context.tr('المزيد ›', 'More ›'), style: const TextStyle(fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+        offers.isLoading
+            ? const LoadingBox(height: 150)
+            : SizedBox(
+                height: 104 + 30 * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.6) + 14,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  itemCount: deals.length > 10 ? 10 : deals.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final p = deals[i];
+                    return Semantics(
+                      button: true,
+                      label: '${p.name} ${p.price.label}',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        onTap: () => context.push('/product/${p.id}'),
+                        child: SizedBox(
+                          width: 104,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                height: 104,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    ColoredBox(color: C.photo, child: NetImage(p.image, tint: C.photo, radius: 0, padding: 8)),
+                                    if (p.discountPercent > 0)
+                                      PositionedDirectional(top: 0, start: 0, child: DiscountTag(p.discountPercent)),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              SalePrice(p, size: 14),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+      ],
     );
   }
 }
@@ -458,16 +816,16 @@ class _ReorderCard extends ConsumerWidget {
         ? context.tr('أكل ${pet.name} قرب يخلص', "${pet.name}'s food is running low")
         : context.tr('${item.name} يكفي ${pet.name} للحين', '${pet.name} still has ${item.name}');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(10)),
         child: Stack(
           children: [
             const PositionedDirectional(
               end: -30,
               bottom: -40,
-              child: CircleAvatar(radius: 70, backgroundColor: C.primarySoft),
+              child: CircleAvatar(radius: 70, backgroundColor: Color(0xFF165B52)),
             ),
             Padding(
               padding: const EdgeInsets.all(18),
@@ -522,251 +880,37 @@ class _AddPetCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 0),
       child: Material(
-        color: C.primary,
-        borderRadius: BorderRadius.circular(24),
+        color: C.brandWash,
+        borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(8),
           onTap: () async {
             if (await requireLogin(context, ref) && context.mounted) context.push('/pet-edit');
           },
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
               children: [
+                const ExcludeSemantics(child: Icon(Icons.pets_rounded, color: C.brand, size: 22)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(context.tr('عرّفنا على حيوانك', 'Tell us about your pet'), style: display(18, color: Colors.white)),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.tr('نقترح لك اللي يناسبه ونذكرك قبل ما يخلص أكله',
-                            "We'll suggest what suits them and remind you before their food runs out"),
-                        style: const TextStyle(fontSize: 13, color: Color(0xFFCFE3DD)),
-                      ),
+                      Text(context.tr('عرّفنا على حيوانك', 'Tell us about your pet'),
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.brand)),
+                      Text(context.tr('نختار لك اللي يناسبه ونذكرك قبل ما يخلص أكله', "We'll pick what suits them and remind you before food runs out"),
+                          style: const TextStyle(fontSize: 12, color: C.brand)),
                     ],
                   ),
                 ),
-                const CircleAvatar(radius: 24, backgroundColor: C.accent, child: Icon(Icons.pets_rounded, color: C.ink)),
+                const Icon(Icons.chevron_right_rounded, color: C.brand),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Round category shortcuts, two rows that scroll sideways.
-class _CategoryGrid extends StatelessWidget {
-  const _CategoryGrid({required this.categories});
-  final List<Category> categories;
-
-  @override
-  Widget build(BuildContext context) {
-    if (categories.isEmpty) return const SizedBox.shrink();
-    final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.6);
-    final cell = 62 + 6 + 34 * scale;
-    final rows = categories.length > 10 ? 2 : 1;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
-      child: SizedBox(
-        height: cell * rows + (rows - 1) * 8,
-        child: GridView.builder(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: rows,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 8,
-            mainAxisExtent: 76,
-          ),
-          itemCount: categories.length,
-          itemBuilder: (context, i) {
-            final c = categories[i];
-            return Semantics(
-              button: true,
-              label: c.name,
-              excludeSemantics: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => context.push('/category/${c.id}?name=${Uri.encodeComponent(c.name)}'),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 62,
-                      height: 62,
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(color: C.tints[i % C.tints.length], shape: BoxShape.circle),
-                      child: NetImage(c.image, tint: C.tints[i % C.tints.length], radius: 0, padding: 8),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      c.name,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1.25),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// Full-width banners that turn by themselves, with page dots.
-class _Banners extends StatefulWidget {
-  const _Banners({required this.banners});
-  final List<PromoBanner> banners;
-
-  @override
-  State<_Banners> createState() => _BannersState();
-}
-
-class _BannersState extends State<_Banners> {
-  final _controller = PageController();
-  Timer? _auto;
-  int _page = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.banners.length > 1) {
-      _auto = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (!mounted || !_controller.hasClients) return;
-        // Respect "reduce motion": no automatic turning.
-        if (MediaQuery.disableAnimationsOf(context)) return;
-        final next = (_page + 1) % widget.banners.length;
-        _controller.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _auto?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: AspectRatio(
-          aspectRatio: 2.2,
-          child: Stack(
-            children: [
-              PageView.builder(
-                controller: _controller,
-                itemCount: widget.banners.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (context, i) {
-                  final b = widget.banners[i];
-                  return Semantics(
-                    button: b.link.isNotEmpty,
-                    label: b.title,
-                    child: GestureDetector(
-                      onTap: () {
-                        if (b.link.startsWith('/')) context.push(b.link);
-                      },
-                      child: CachedNetworkImage(
-                        imageUrl: b.image,
-                        fit: BoxFit.cover,
-                        placeholder: (_, __) => const ColoredBox(color: C.mint),
-                        errorWidget: (_, __, ___) => const ColoredBox(color: C.mint),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              if (widget.banners.length > 1)
-                PositionedDirectional(
-                  bottom: 8,
-                  start: 0,
-                  end: 0,
-                  child: ExcludeSemantics(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        for (var i = 0; i < widget.banners.length; i++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            width: i == _page ? 16 : 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: i == _page ? Colors.white : Colors.white.withValues(alpha: 0.55),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Daily flash deals: lightning title, countdown to midnight, sideways cards.
-class _FlashDeals extends ConsumerWidget {
-  const _FlashDeals();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final offers = ref.watch(offersProvider);
-    final list = offers.valueOrNull;
-    if (offers.hasError || (offers.hasValue && (list == null || list.isEmpty))) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 14, 12, 0),
-      padding: const EdgeInsets.only(top: 4, bottom: 10),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment(0, -0.2),
-          colors: [C.peach, C.surface],
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShopSectionTitle(
-            context.tr('عروض فلاش', 'Flash deals'),
-            icon: Icons.bolt_rounded,
-            trailing: const MidnightCountdown(),
-            onMore: () => context.push('/offers'),
-          ),
-          offers.when(
-            loading: () => const LoadingBox(height: 200),
-            error: (_, __) => const SizedBox.shrink(),
-            data: (items) => SizedBox(
-              height: 128 + cardInfoHeight(context),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => ProductCard(items[i], index: i, width: 128, key: ValueKey('fl-${items[i].id}')),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -795,7 +939,7 @@ class _PopularSearches extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      padding: const EdgeInsets.fromLTRB(14, 18, 14, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
