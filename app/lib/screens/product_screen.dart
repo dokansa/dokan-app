@@ -8,7 +8,8 @@ import '../services/local_store.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/product_rail.dart';
+import '../widgets/pay_logos.dart';
+import '../widgets/shop_ui.dart';
 
 class ProductScreen extends ConsumerWidget {
   const ProductScreen({super.key, required this.id});
@@ -106,157 +107,294 @@ class _ProductViewState extends ConsumerState<_ProductView> {
     final config = ref.watch(configProvider).valueOrNull;
     final images = shown.images.isNotEmpty ? shown.images : p.images;
     final top = MediaQuery.paddingOf(context).top;
+    final pct = shown.discountPercent;
+    const band = SizedBox(height: 8, child: ColoredBox(color: Color(0xFFF4F4F2)));
 
     return Scaffold(
+      backgroundColor: C.surface,
       body: Stack(
         children: [
           ListView(
-            padding: const EdgeInsets.only(bottom: 140),
+            padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
             children: [
-              Container(
-                height: 360 + top,
-                decoration: const BoxDecoration(
-                  color: C.surface,
-                  borderRadius: BorderRadius.vertical(bottom: Radius.circular(36)),
-                ),
-                padding: EdgeInsets.only(top: top + 60, bottom: 24),
-                child: Column(
+              // Full-width photos with a page counter.
+              AspectRatio(
+                aspectRatio: 1,
+                child: Stack(
                   children: [
-                    Expanded(
-                      child: PageView.builder(
-                        itemCount: images.isEmpty ? 1 : images.length,
-                        onPageChanged: (i) => setState(() => _image = i),
-                        itemBuilder: (_, i) => Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: NetImage(images.isEmpty ? null : images[i], tint: C.peach, padding: 0),
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: const Color(0xFFF7F7F5),
+                        child: PageView.builder(
+                          itemCount: images.isEmpty ? 1 : images.length,
+                          onPageChanged: (i) => setState(() => _image = i),
+                          itemBuilder: (_, i) => Padding(
+                            padding: EdgeInsets.fromLTRB(16, top + 40, 16, 16),
+                            child: Semantics(
+                              image: true,
+                              label: '${p.name} ${i + 1}',
+                              child: NetImage(images.isEmpty ? null : images[i], tint: const Color(0xFFF7F7F5), radius: 0, padding: 0),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                     if (images.length > 1)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var i = 0; i < images.length; i++)
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              margin: const EdgeInsets.symmetric(horizontal: 3),
-                              width: i == _image ? 18 : 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: i == _image ? C.ink : C.ink.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                        ],
+                      PositionedDirectional(
+                        bottom: 12,
+                        end: 12,
+                        child: ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: C.ink.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(R.chip)),
+                            child: Text('${_image + 1}/${images.length}',
+                                textDirection: TextDirection.ltr,
+                                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
                       ),
                   ],
                 ),
               ),
+              if (pct > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [kSale, C.accentStrong]),
+                  ),
+                  child: Row(
+                    children: [
+                      const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: Colors.white, size: 20)),
+                      const SizedBox(width: 4),
+                      Text(context.tr('عرض فلاش', 'Flash deal'),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                      const Spacer(),
+                      Text(context.tr('ينتهي خلال', 'Ends in'),
+                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 6),
+                      const MidnightCountdown(dark: false),
+                    ],
+                  ),
+                ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (pet != null) _PetBadge(pet: pet, product: p),
-                    if (p.categories.isNotEmpty)
-                      Text(p.categories.first, style: const TextStyle(fontSize: 13, color: C.muted)),
-                    const SizedBox(height: 4),
-                    Text(p.name, style: display(22)),
-                    const SizedBox(height: 16),
-                    if (p.isVariable) ...[
-                      Text(context.tr('الخيارات', 'Options'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Flexible(child: SalePrice(shown, size: 24)),
+                        if (pct > 0) ...[const SizedBox(width: 8), DiscountTag(pct, large: true)],
+                      ],
+                    ),
+                    if (!shown.saving.isZero) ...[
+                      const SizedBox(height: 4),
+                      Text(context.tr('توفّر ${shown.saving.label}', 'You save ${shown.saving.label}'),
+                          style: const TextStyle(color: C.success, fontSize: 13, fontWeight: FontWeight.w700)),
+                    ],
+                    const SizedBox(height: 10),
+                    Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.45, color: C.ink)),
+                    if (p.reviewCount > 0) ...[
+                      const SizedBox(height: 6),
+                      Semantics(
+                        label: context.tr('التقييم ${p.rating.toStringAsFixed(1)} من 5', 'Rated ${p.rating.toStringAsFixed(1)} of 5'),
+                        excludeSemantics: true,
+                        child: Row(
+                          children: [
+                            for (var i = 1; i <= 5; i++)
+                              Icon(
+                                p.rating >= i ? Icons.star_rounded : (p.rating >= i - 0.5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
+                                size: 16,
+                                color: const Color(0xFFE8A317),
+                              ),
+                            const SizedBox(width: 6),
+                            Text('${p.rating.toStringAsFixed(1)} (${p.reviewCount})',
+                                style: const TextStyle(fontSize: 12.5, color: C.muted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (shown.lowStock > 0) ...[
                       const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const ExcludeSemantics(child: Icon(Icons.local_fire_department_rounded, color: kSale, size: 18)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              context.tr('باقي ${shown.lowStock} فقط — اطلبه قبل ينفد', 'Only ${shown.lowStock} left — order soon'),
+                              style: const TextStyle(color: kSale, fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (pet != null) ...[const SizedBox(height: 10), _PetBadge(pet: pet, product: p)],
+                  ],
+                ),
+              ),
+              band,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (p.isVariable) ...[
+                      Text.rich(
+                        TextSpan(children: [
+                          TextSpan(text: context.tr('الخيار: ', 'Option: '), style: const TextStyle(color: C.muted)),
+                          TextSpan(text: _variation?.label ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ]),
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                      const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
                           for (final v in p.variations)
-                            ChoiceChip(
-                              label: Text(v.label.isEmpty ? '#${v.id}' : v.label),
+                            Semantics(
                               selected: _variation?.id == v.id,
-                              onSelected: (_) => _pick(v),
-                              showCheckmark: false,
-                              selectedColor: C.ink,
-                              backgroundColor: C.surface,
-                              labelStyle: TextStyle(
-                                color: _variation?.id == v.id ? Colors.white : C.ink,
-                                fontWeight: FontWeight.w700,
+                              button: true,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _pick(v),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: _variation?.id == v.id ? const Color(0xFFF4F4F2) : C.surface,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: _variation?.id == v.id ? C.ink : const Color(0xFFDDDDD8),
+                                      width: _variation?.id == v.id ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    v.label.isEmpty ? '#${v.id}' : v.label,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontWeight: _variation?.id == v.id ? FontWeight.w700 : FontWeight.w500, fontSize: 13.5),
+                                  ),
+                                ),
                               ),
-                              side: BorderSide(color: _variation?.id == v.id ? C.ink : const Color(0xFFE2E1DA), width: 1.5),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                     ],
                     if (config != null &&
                         config.designCategoryIds.isNotEmpty &&
                         p.categoryIds.any(config.designCategoryIds.contains)) ...[
-                      Text(config.designLabel, style: display(15)),
+                      Text(config.designLabel, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       TextField(
                         controller: _design,
                         maxLength: 60,
                         textInputAction: TextInputAction.done,
                         decoration: InputDecoration(
+                          labelText: config.designLabel,
                           hintText: config.designPlaceholder,
                           prefixIcon: const Icon(Icons.edit_outlined, color: C.primary),
                           filled: true,
-                          fillColor: C.surface,
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                          fillColor: const Color(0xFFF4F4F2),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                     ],
                     Row(
                       children: [
-                        const Icon(Icons.local_shipping_outlined, color: C.primary, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            config == null
-                                ? context.tr('داخل الرياض: من ١ إلى ٣ أيام · خارج الرياض: من ٢ إلى ٧ أيام',
-                                    'Riyadh: 1–3 days · Outside Riyadh: 2–7 days')
-                                : '${config.deliveryRiyadh}\n${config.deliveryKsa}',
-                            style: const TextStyle(fontSize: 13),
+                        Text(context.tr('الكمية', 'Quantity'), style: const TextStyle(fontSize: 14, color: C.muted)),
+                        const Spacer(),
+                        Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(color: const Color(0xFFDDDDD8)),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: context.tr('أنقص الكمية', 'Decrease quantity'),
+                                onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
+                                icon: const Icon(Icons.remove_rounded, size: 20),
+                              ),
+                              Semantics(
+                                label: context.tr('الكمية $_qty', 'Quantity $_qty'),
+                                excludeSemantics: true,
+                                child: SizedBox(
+                                  width: 32,
+                                  child: Text('$_qty', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: context.tr('زِد الكمية', 'Increase quantity'),
+                                onPressed: () => setState(() => _qty++),
+                                icon: const Icon(Icons.add_rounded, size: 20),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                     if (!shown.inStock) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Text(context.tr('نفد من المخزون حالياً', 'Out of stock right now'),
-                          style: const TextStyle(color: C.accentText, fontWeight: FontWeight.w700)),
-                    ],
-                    if (p.shortDescription.isNotEmpty || p.description.isNotEmpty) ...[
-                      const SizedBox(height: 20),
-                      Text(context.tr('عن المنتج', 'About this product'), style: display(16)),
-                      const SizedBox(height: 6),
-                      Text(
-                        p.shortDescription.isNotEmpty ? p.shortDescription : p.description,
-                        style: const TextStyle(fontSize: 14, height: 1.7, color: Color(0xFF3D4846)),
-                      ),
+                          style: const TextStyle(color: kSale, fontWeight: FontWeight.w700)),
                     ],
                   ],
                 ),
               ),
-              if (p.categoryIds.isNotEmpty) _Similar(product: p),
+              band,
+              _InfoRow(
+                icon: Icons.local_shipping_outlined,
+                title: context.tr('التوصيل', 'Delivery'),
+                text: config == null
+                    ? context.tr('داخل الرياض: من ١ إلى ٣ أيام · خارج الرياض: من ٢ إلى ٧ أيام',
+                        'Riyadh: 1–3 days · Outside Riyadh: 2–7 days')
+                    : '${config.deliveryRiyadh}\n${config.deliveryKsa}',
+              ),
+              const Divider(height: 1, indent: 12, endIndent: 12, color: C.line),
+              _InfoRow(
+                icon: Icons.lock_outline_rounded,
+                title: context.tr('دفع آمن', 'Secure payment'),
+                text: context.tr('مدى، فيزا، ماستركارد، Apple Pay، تابي وتمارا', 'mada, Visa, Mastercard, Apple Pay, Tabby and Tamara'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final l in const ['mada', 'apple_pay', 'tabby', 'tamara'])
+                      if (payLogoBytes[l] != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 4),
+                          child: ExcludeSemantics(child: Image.memory(payLogoBytes[l]!, height: 20, filterQuality: FilterQuality.medium)),
+                        ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, indent: 12, endIndent: 12, color: C.line),
+              _InfoRow(
+                icon: Icons.verified_outlined,
+                title: context.tr('منتجات أصلية', 'Genuine products'),
+                text: context.tr('كل منتجاتنا أصلية ومن موزعين معتمدين', 'All our products are genuine, from authorised distributors'),
+              ),
+              if (p.shortDescription.isNotEmpty || p.description.isNotEmpty) ...[
+                band,
+                _Description(text: p.description.isNotEmpty ? p.description : p.shortDescription),
+              ],
+              if (p.categoryIds.isNotEmpty) ...[band, _Similar(product: p)],
             ],
           ),
           PositionedDirectional(
-            top: top + 8,
-            start: 20,
-            end: 20,
+            top: top + 6,
+            start: 12,
+            end: 12,
             child: Row(
               children: [
                 RoundIconButton(icon: Icons.arrow_back_rounded, label: context.tr('رجوع', 'Back')),
                 const Spacer(),
-                RoundIconButton(
-                  icon: Icons.shopping_bag_outlined,
-                  label: context.tr('السلة', 'Cart'),
-                  onTap: () => context.go('/cart'),
-                ),
+                _CartButton(onTap: () => context.go('/cart')),
               ],
             ),
           ),
@@ -268,45 +406,159 @@ class _ProductViewState extends ConsumerState<_ProductView> {
 
   Widget _bottomBar() {
     return Container(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 14 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + MediaQuery.paddingOf(context).bottom),
       decoration: const BoxDecoration(
         color: C.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [BoxShadow(color: Color(0x1013201F), blurRadius: 24, offset: Offset(0, -6))],
+        border: Border(top: BorderSide(color: C.line)),
       ),
       child: Row(
         children: [
-          PriceText(shown, size: 22),
-          const SizedBox(width: 12),
-          Container(
-            decoration: BoxDecoration(color: C.ground, borderRadius: BorderRadius.circular(14)),
-            child: Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  tooltip: context.tr('أنقص الكمية', 'Decrease quantity'),
-                  onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
-                  icon: const Icon(Icons.remove_rounded),
-                ),
-                Text('$_qty', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                IconButton(
-                  tooltip: context.tr('زِد الكمية', 'Increase quantity'),
-                  onPressed: () => setState(() => _qty++),
-                  icon: const Icon(Icons.add_rounded),
-                ),
+                SalePrice(shown, size: 18, inline: false),
               ],
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
+            flex: 2,
             child: FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: _added ? C.primarySoft : C.primary),
+              style: FilledButton.styleFrom(
+                backgroundColor: _added ? C.primarySoft : C.primary,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: _adding || !shown.inStock ? null : (_added ? () => context.go('/cart') : _add),
               child: _adding
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                  : Text(_added ? context.tr('روح للسلة', 'Go to cart') : context.tr('أضف للسلة', 'Add to cart')),
+                  : Text(
+                      !shown.inStock
+                          ? context.tr('نفد من المخزون', 'Out of stock')
+                          : (_added ? context.tr('روح للسلة', 'Go to cart') : context.tr('أضف للسلة', 'Add to cart')),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Round cart button with the number of items.
+class _CartButton extends ConsumerWidget {
+  const _CartButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final n = ref.watch(cartCountProvider);
+    return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          RoundIconButton(
+            icon: Icons.shopping_bag_outlined,
+            label: n > 0 ? context.tr('السلة، فيها $n', 'Cart, $n items') : context.tr('السلة', 'Cart'),
+            onTap: onTap,
+          ),
+          if (n > 0)
+            PositionedDirectional(
+              top: -2,
+              end: -2,
+              child: ExcludeSemantics(
+                child: Container(
+                constraints: const BoxConstraints(minWidth: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(color: kSale, borderRadius: BorderRadius.circular(R.chip), border: Border.all(color: Colors.white, width: 1.5)),
+                child: Text(n > 99 ? '99+' : '$n',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+              ),
+              ),
+            ),
+        ],
+      );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.title, required this.text, this.trailing});
+  final IconData icon;
+  final String title;
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(child: Icon(icon, color: C.primary, size: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(text, style: const TextStyle(fontSize: 13, color: C.muted, height: 1.5)),
+                if (trailing != null) ...[const SizedBox(height: 6), trailing!],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Product details, folded after a few lines with "show more".
+class _Description extends StatefulWidget {
+  const _Description({required this.text});
+  final String text;
+
+  @override
+  State<_Description> createState() => _DescriptionState();
+}
+
+class _DescriptionState extends State<_Description> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final long = widget.text.length > 260;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.tr('تفاصيل المنتج', 'Product details'), style: display(16, weight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: Text(
+              widget.text,
+              maxLines: _open || !long ? null : 5,
+              overflow: _open || !long ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14, height: 1.75, color: Color(0xFF3D4846)),
+            ),
+          ),
+          if (long)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => setState(() => _open = !_open),
+                style: TextButton.styleFrom(foregroundColor: C.primary, minimumSize: const Size(48, 44), padding: EdgeInsets.zero),
+                child: Text(_open ? context.tr('عرض أقل', 'Show less') : context.tr('عرض المزيد', 'Show more'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
         ],
       ),
     );
@@ -348,7 +600,7 @@ class _PetBadge extends StatelessWidget {
 }
 
 
-/// "You may also like": best sellers from the same category.
+/// "You may also like": best sellers from the same category, as a grid.
 class _Similar extends ConsumerWidget {
   const _Similar({required this.product});
   final Product product;
@@ -356,10 +608,26 @@ class _Similar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final res = ref.watch(productsProvider(ProductQuery(category: product.categoryIds.last, orderBy: 'popularity')));
-    return ProductRail(
-      title: context.tr('ممكن يعجبك كمان', 'You may also like'),
-      icon: Icons.thumb_up_alt_outlined,
-      products: res.whenData((l) => l.where((x) => x.id != product.id).toList()),
+    final list = (res.valueOrNull ?? const <Product>[]).where((x) => x.id != product.id).take(10).toList();
+    if (res.isLoading) return const LoadingBox(height: 200);
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShopSectionTitle(context.tr('ممكن يعجبك كمان', 'You may also like'), icon: Icons.thumb_up_alt_rounded),
+          const SizedBox(height: 6),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            gridDelegate: productGridDelegate(context),
+            itemCount: list.length,
+            itemBuilder: (_, i) => ProductCard(list[i], index: i, width: null, key: ValueKey('sim-${list[i].id}')),
+          ),
+        ],
+      ),
     );
   }
 }

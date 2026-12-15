@@ -86,7 +86,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/offers',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, __) => ProductListScreen(title: context.tr('العروض', 'Offers'), query: const ProductQuery(onSale: true)),
+        builder: (context, __) => ProductListScreen(
+          title: context.tr('العروض', 'Offers'),
+          query: const ProductQuery(onSale: true, orderBy: 'discount'),
+          header: const OffersHeader(),
+        ),
       ),
       GoRoute(
         path: '/best-sellers',

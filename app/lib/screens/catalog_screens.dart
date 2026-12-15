@@ -287,9 +287,12 @@ class _ProductsSliver extends ConsumerWidget {
 
 /// Infinite product grid for a category / sale / search, with sub-category chips.
 class ProductListScreen extends ConsumerStatefulWidget {
-  const ProductListScreen({super.key, required this.title, required this.query});
+  const ProductListScreen({super.key, required this.title, required this.query, this.header});
   final String title;
   final ProductQuery query;
+
+  /// Shown above the list (the offers page uses it for its countdown banner).
+  final Widget? header;
 
   @override
   ConsumerState<ProductListScreen> createState() => _ProductListScreenState();
@@ -344,12 +347,14 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             category: _subId ?? widget.query.category,
             search: widget.query.search,
             onSale: widget.query.onSale,
-            orderBy: _order,
+            orderBy: _order == 'discount' ? 'popularity' : _order,
             page: _page,
           );
       if (!mounted) return;
       setState(() {
-        _items.addAll(list);
+        final seen = _items.map((p) => p.id).toSet();
+        _items.addAll(list.where((p) => seen.add(p.id)));
+        if (_order == 'discount') _items.sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
         _pages = pages;
         _page++;
       });
@@ -363,6 +368,7 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   @override
   Widget build(BuildContext context) {
     final orders = {
+      if (widget.query.onSale) 'discount': context.tr('الأعلى خصماً', 'Biggest discount'),
       'popularity': context.tr('الأكثر مبيعاً', 'Best selling'),
       'price': context.tr('الأرخص', 'Lowest price'),
       'date': context.tr('الأحدث', 'Newest'),
@@ -389,6 +395,19 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
       ),
       body: Column(
         children: [
+          if (widget.header != null) widget.header!,
+          if (widget.query.onSale)
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                children: [
+                  for (final e in orders.entries)
+                    _chip(e.value, _order == e.key, () => setState(() => _order = e.key)),
+                ],
+              ),
+            ),
           if (_subs.isNotEmpty)
             SizedBox(
               height: 52,
@@ -440,4 +459,49 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.chip)),
         ),
       );
+}
+
+
+/// Top of the offers page: daily deals banner with a countdown to midnight.
+class OffersHeader extends StatelessWidget {
+  const OffersHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(colors: [kSale, C.accentStrong]),
+      ),
+      child: Row(
+        children: [
+          const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: Colors.white, size: 30)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.tr('عروض اليوم', "Today's deals"),
+                    style: display(18, weight: FontWeight.w800, color: Colors.white)),
+                const SizedBox(height: 2),
+                Text(context.tr('أسعار مخفضة لفترة محدودة', 'Reduced prices for a limited time'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(context.tr('ينتهي خلال', 'Ends in'),
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const MidnightCountdown(dark: false),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
