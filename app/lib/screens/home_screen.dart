@@ -436,7 +436,7 @@ class _SearchBar extends StatelessWidget {
               label: context.tr('ابحث في المتجر', 'Search the store'),
               excludeSemantics: true,
               child: InkWell(
-                borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(21)),
+                borderRadius: BorderRadius.circular(21),
                 onTap: () => context.push('/search'),
                 child: Row(
                   children: [
