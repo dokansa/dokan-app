@@ -298,7 +298,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         error: (e, _) => ErrorBox(e, onRetry: () => ref.invalidate(cartProvider)),
         data: (cart) {
           if (cart.isEmpty) return const _EmptyCart();
-          if (ref.read(sessionProvider) != null) _maybeWarnLowStock(cart);
+          _maybeWarnLowStock(cart);
           final methods = _methods(cart, config);
           if (_method == null || !methods.any((m) => m.id == _method)) {
             _method = methods.isEmpty ? null : methods.first.id;
