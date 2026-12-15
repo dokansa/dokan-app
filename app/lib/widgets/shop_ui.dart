@@ -99,7 +99,7 @@ class SalePrice extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
-      children: [Flexible(child: now), const SizedBox(width: 6), Flexible(child: was)],
+      children: [now, const SizedBox(width: 5), Flexible(child: was)],
     );
   }
 }

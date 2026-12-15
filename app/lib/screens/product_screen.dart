@@ -124,7 +124,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                   children: [
                     Positioned.fill(
                       child: ColoredBox(
-                        color: const Color(0xFFF7F7F5),
+                        color: C.photo,
                         child: PageView.builder(
                           itemCount: images.isEmpty ? 1 : images.length,
                           onPageChanged: (i) => setState(() => _image = i),
@@ -133,7 +133,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                             child: Semantics(
                               image: true,
                               label: '${p.name} ${i + 1}',
-                              child: NetImage(images.isEmpty ? null : images[i], tint: const Color(0xFFF7F7F5), radius: 0, padding: 0),
+                              child: NetImage(images.isEmpty ? null : images[i], tint: C.photo, radius: 0, padding: 0),
                             ),
                           ),
                         ),

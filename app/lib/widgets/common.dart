@@ -35,7 +35,9 @@ class NetImage extends StatelessWidget {
       child: ColoredBox(
         // Product photos sit on plain white (no colored card behind them); the tint is only
         // for the empty placeholder.
-        color: url == null || url!.isEmpty ? tint : C.surface,
+        // On the soft-grey wall the photo is multiplied into the grey, so its white background
+        // disappears instead of showing as a white square.
+        color: url == null || url!.isEmpty || tint == C.photo ? tint : C.surface,
         child: url == null || url!.isEmpty
             ? placeholder
             : Padding(
@@ -43,6 +45,8 @@ class NetImage extends StatelessWidget {
                 child: CachedNetworkImage(
                   imageUrl: url!,
                   fit: fit,
+                  color: tint == C.photo ? C.photo : null,
+                  colorBlendMode: tint == C.photo ? BlendMode.multiply : null,
                   placeholder: (_, __) => placeholder,
                   errorWidget: (_, __, ___) => placeholder,
                 ),
