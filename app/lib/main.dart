@@ -50,7 +50,11 @@ class DokanApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => UpdateGate(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: UpdateGate(child: child ?? const SizedBox.shrink()),
+          ),
     );
   }
 }

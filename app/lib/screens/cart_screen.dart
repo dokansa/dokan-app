@@ -57,6 +57,18 @@ String _normCity(String s) => s
     .toLowerCase();
 
 /// Arabic-Indic and Persian digits (٠٥٥…) to 0-9, so the store's phone check accepts them.
+/// Any way a Saudi mobile is written (+966 5…, 00966 5…, 05…, Arabic digits) → 5XXXXXXXX.
+String _localPhone(String s) {
+  var d = _latinDigits(s).replaceAll(RegExp(r'[^0-9]'), '');
+  if (d.startsWith('00966')) {
+    d = d.substring(5);
+  } else if (d.startsWith('966')) {
+    d = d.substring(3);
+  }
+  if (d.startsWith('0')) d = d.substring(1);
+  return d;
+}
+
 String _latinDigits(String s) {
   const ar = '٠١٢٣٤٥٦٧٨٩', fa = '۰۱۲۳۴۵۶۷۸۹';
   final b = StringBuffer();
@@ -186,6 +198,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: C.ground,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => _AddressSheet(cart: cart, user: user),
@@ -1253,9 +1266,12 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
     }
 
     _c = {
-      'first_name': TextEditingController(text: pick('first_name', u?.firstName)),
-      'last_name': TextEditingController(text: pick('last_name', u?.lastName)),
-      'phone': TextEditingController(text: (b['phone'] ?? '').toString().isNotEmpty ? b['phone'].toString() : (u?.phone ?? '')),
+      // One name field: whatever was saved as first + last shows together.
+      'first_name': TextEditingController(
+          text: '${pick('first_name', u?.firstName)} ${pick('last_name', u?.lastName)}'.trim()),
+      // The +966 is fixed beside the field; only the local number is typed (5XXXXXXXX).
+      'phone': TextEditingController(
+          text: _localPhone((b['phone'] ?? '').toString().isNotEmpty ? b['phone'].toString() : (u?.phone ?? ''))),
       'address_1': TextEditingController(text: pick('address_1')),
       'address_2': TextEditingController(),
     };
@@ -1334,9 +1350,10 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
     final national = _nationalC.text.replaceAll(RegExp(r'\s'), '').toUpperCase();
     final details = v['address_2'] ?? '';
     final address2 = national.isEmpty ? details : 'العنوان الوطني: $national${details.isEmpty ? '' : ' — $details'}';
+    final name = (v['first_name'] ?? '').split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     final shipping = {
-      'first_name': v['first_name'],
-      'last_name': v['last_name'],
+      'first_name': name.isEmpty ? '' : name.first,
+      'last_name': name.length > 1 ? name.sublist(1).join(' ') : '',
       'address_1': v['address_1'],
       'address_2': address2,
       'city': city,
@@ -1350,7 +1367,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
           ? _loc!.postcode
           : (widget.cart.shippingAddress['postcode'] ?? '').toString(),
       'country': 'SA',
-      'phone': _latinDigits(v['phone'] ?? ''),
+      'phone': '+966${_localPhone(v['phone'] ?? '')}',
     };
     final billing = {
       ...shipping,
@@ -1377,6 +1394,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
       child: Form(
         key: _form,
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1400,31 +1418,36 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _c['first_name'],
-                      validator: requiredField,
-                      decoration: InputDecoration(labelText: context.tr('الاسم', 'First name')),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _c['last_name'],
-                      decoration: InputDecoration(labelText: context.tr('اسم العائلة', 'Last name')),
-                    ),
-                  ),
-                ],
+              TextFormField(
+                controller: _c['first_name'],
+                validator: requiredField,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(labelText: context.tr('الاسم', 'Name')),
               ),
               const SizedBox(height: 10),
-              TextFormField(
-                controller: _c['phone'],
-                validator: requiredField,
-                keyboardType: TextInputType.phone,
+              Directionality(
                 textDirection: TextDirection.ltr,
-                decoration: InputDecoration(labelText: context.tr('رقم الجوال', 'Mobile number')),
+                child: TextFormField(
+                  controller: _c['phone'],
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  maxLength: 10,
+                  validator: (v) => RegExp(r'^5[0-9]{8}$').hasMatch(_localPhone(v ?? ''))
+                      ? null
+                      : context.tr('اكتب رقم جوال سعودي صحيح يبدأ بـ 5', 'Enter a valid Saudi mobile starting with 5'),
+                  decoration: InputDecoration(
+                    labelText: context.tr('رقم الجوال', 'Mobile number'),
+                    hintText: '5XXXXXXXX',
+                    counterText: '',
+                    prefixIcon: Container(
+                      width: 78,
+                      alignment: Alignment.center,
+                      margin: const EdgeInsetsDirectional.only(end: 8),
+                      decoration: const BoxDecoration(border: BorderDirectional(end: BorderSide(color: C.line))),
+                      child: const Text('+966', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
@@ -1440,6 +1463,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
               TextFormField(
                 controller: _c['address_1'],
                 validator: requiredField,
+                textInputAction: TextInputAction.next,
                 decoration: InputDecoration(labelText: context.tr('الحي والشارع', 'District and street')),
               ),
               const SizedBox(height: 10),
@@ -1447,6 +1471,7 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
                 controller: _nationalC,
                 textCapitalization: TextCapitalization.characters,
                 textDirection: TextDirection.ltr,
+                textInputAction: TextInputAction.next,
                 maxLength: 9,
                 validator: (v) {
                   final t = (v ?? '').replaceAll(RegExp(r'\s'), '');
@@ -1465,6 +1490,8 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
               const SizedBox(height: 10),
               TextFormField(
                 controller: _c['address_2'],
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
                 decoration: InputDecoration(
                     labelText: context.tr('تفاصيل إضافية (رقم المبنى، أقرب معلم)', 'More details (building no., landmark)')),
               ),

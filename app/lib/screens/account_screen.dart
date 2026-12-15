@@ -16,17 +16,14 @@ class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
   Future<void> _editName(BuildContext context, WidgetRef ref, AppUser user) async {
-    final first = TextEditingController(text: user.firstName);
-    final last = TextEditingController(text: user.lastName);
+    final first = TextEditingController(text: '${user.firstName} ${user.lastName}'.trim());
     final email = TextEditingController(text: user.email);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(ctx.tr('بياناتي', 'My details')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: first, decoration: InputDecoration(labelText: ctx.tr('الاسم', 'First name'))),
-          const SizedBox(height: 8),
-          TextField(controller: last, decoration: InputDecoration(labelText: ctx.tr('اسم العائلة', 'Last name'))),
+          TextField(controller: first, decoration: InputDecoration(labelText: ctx.tr('الاسم', 'Name'))),
           const SizedBox(height: 8),
           TextField(
             controller: email,
@@ -43,9 +40,10 @@ class AccountScreen extends ConsumerWidget {
     );
     if (ok == true) {
       try {
+        final name = first.text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
         await ref.read(sessionProvider.notifier).updateProfile({
-          'first_name': first.text.trim(),
-          'last_name': last.text.trim(),
+          'first_name': name.isEmpty ? '' : name.first,
+          'last_name': name.length > 1 ? name.sublist(1).join(' ') : '',
           'email': email.text.trim(),
         });
       } catch (e) {
