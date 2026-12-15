@@ -1,0 +1,69 @@
+# Full-app check on a small phone (360dp wide): screenshots of every screen + every layout error.
+# Runs the app on an Android emulator connected to dokansa.com and saves each screen.
+name: App audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Android project
+        run: |
+          flutter create --org sa.dokansa --project-name dokan_app --platforms android .
+          rm -rf test
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$MANIFEST" || \
+            perl -0pi -e 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          GRADLE=$(ls android/app/build.gradle* | head -1)
+          perl -pi -e 's/minSdk(Version)?\s*=?\s*flutter\.minSdkVersion/minSdk = 23/' "$GRADLE"
+          bash android_compile_sdk_fix.sh
+          flutter pub add --dev integration_test --sdk=flutter
+          flutter pub add --dev flutter_driver --sdk=flutter
+          flutter pub get
+      - name: Run app and capture screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7_pro
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1290x2796
+          working-directory: app
+          script: |
+            adb shell wm size 1080x2340
+            adb shell wm density 480
+            flutter drive --driver=test_driver/shots.dart --target=integration_test/audit_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=ar 2>&1 | tee shots_log.txt || true
+            mkdir -p shots && grep -a "AUDIT_" shots_log.txt > shots/errors.txt || true
+      - run: ls -la shots/
+        if: always()
+      - name: Save the screens to the store-shots branch
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          cd shots
+          git init -q -b audit-shots
+          git config user.name "store-shots"; git config user.email "actions@github.com"
+          git add . && git commit -qm "Audit $(date -u +%F)"
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" audit-shots && break; sleep 20; done
