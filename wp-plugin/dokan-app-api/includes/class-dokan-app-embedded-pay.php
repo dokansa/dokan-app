@@ -86,6 +86,22 @@ class Dokan_App_Embedded_Pay {
 		return $json;
 	}
 
+	/**
+	 * Start a payment session. Signed-in customers get "save card" and see their saved cards
+	 * (MyFatoorah keeps the cards, tied to this customer id; nothing is stored on the store).
+	 * If the account doesn't allow saved cards, start a plain session instead.
+	 */
+	private static function session( $customer_id ) {
+		if ( $customer_id > 0 ) {
+			$r = self::call( '/v2/InitiateSession', array( 'CustomerIdentifier' => 'dokan-' . $customer_id, 'SaveToken' => true ) );
+			if ( ! is_wp_error( $r ) && ! empty( $r['Data']['SessionId'] ) ) {
+				return $r;
+			}
+			Dokan_App_Helpers::log( 'epay: saved cards session refused: ' . ( is_wp_error( $r ) ? $r->get_error_message() : 'no session' ) );
+		}
+		return self::call( '/v2/InitiateSession', array( 'CustomerIdentifier' => 'dokan-' . max( 0, (int) $customer_id ) ) );
+	}
+
 	/** Quick health check for the settings page (cached 10 minutes). */
 	public static function health() {
 		$cached = get_transient( 'dokan_epay_health' );
@@ -94,6 +110,10 @@ class Dokan_App_Embedded_Pay {
 		}
 		$r   = self::call( '/v2/InitiateSession', array( 'CustomerIdentifier' => 'dokan-health' ) );
 		$out = is_wp_error( $r ) ? 'error: ' . $r->get_error_message() : 'ok';
+		if ( ! is_wp_error( $r ) ) {
+			$t   = self::call( '/v2/InitiateSession', array( 'CustomerIdentifier' => 'dokan-health', 'SaveToken' => true ) );
+			$out .= is_wp_error( $t ) ? ' · حفظ البطاقة غير متاح: ' . $t->get_error_message() : ' · حفظ البطاقة: ok';
+		}
 		set_transient( 'dokan_epay_health', $out, 600 );
 		return $out;
 	}
@@ -138,7 +158,7 @@ class Dokan_App_Embedded_Pay {
 			$demo = new WC_Order();
 			$demo->set_currency( 'SAR' );
 			$demo->set_total( 1 );
-			$session = self::call( '/v2/InitiateSession', array( 'CustomerIdentifier' => 'dokan-preview' ) );
+			$session = self::session( get_current_user_id() );
 			if ( is_wp_error( $session ) ) {
 				self::message_page( 'تعذّر بدء الجلسة', $session->get_error_message() );
 			} else {
@@ -165,7 +185,7 @@ class Dokan_App_Embedded_Pay {
 			wp_safe_redirect( $fallback );
 			exit;
 		}
-		$session = self::call( '/v2/InitiateSession', array( 'CustomerIdentifier' => 'dokan-' . $order->get_customer_id() ) );
+		$session = self::session( (int) $order->get_customer_id() );
 		if ( is_wp_error( $session ) || empty( $session['Data']['SessionId'] ) ) {
 			Dokan_App_Helpers::log( 'epay session failed for #' . $order_id . ': ' . ( is_wp_error( $session ) ? $session->get_error_message() : 'no session' ) );
 			wp_safe_redirect( $fallback );
@@ -248,6 +268,16 @@ h2{font-size:16px;margin:18px 0 10px}
 							),
 						),
 						'label'     => array( 'display' => false ),
+						'text'      => array(
+							'saveCard'    => 'احفظ البطاقة للدفع بسرعة المرة الجاية',
+							'addCard'     => 'استخدم بطاقة ثانية',
+							'deleteAlert' => array(
+								'title'   => 'حذف البطاقة',
+								'message' => 'متأكد تبي تحذف هذي البطاقة؟',
+								'confirm' => 'احذف',
+								'cancel'  => 'إلغاء',
+							),
+						),
 						'button'    => array(
 							'textContent'     => 'ادفع ' . self::money( (float) $order->get_total() ) . ' ر.س',
 							'fontSize'        => '16px',
