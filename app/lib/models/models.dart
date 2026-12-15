@@ -585,11 +585,15 @@ class StoreConfig {
     this.designPlaceholder = '',
     this.minAndroid = 0,
     this.minIos = 0,
+    this.androidMoveTo = '',
   });
 
   /// Lowest app code (see app_version.dart) allowed on each platform; 0 = no minimum.
   final int minAndroid;
   final int minIos;
+
+  /// When set, the old Android app asks its users to install this package instead.
+  final String androidMoveTo;
 
   /// Products in these categories take an engraving/design text.
   final List<int> designCategoryIds;
@@ -622,6 +626,7 @@ class StoreConfig {
     return StoreConfig(
       minAndroid: minCode(minV['android']),
       minIos: minCode(minV['ios']),
+      androidMoveTo: (j['android_move_to'] ?? '').toString(),
       paymentMethods: [
         for (final p in (j['payment_methods'] as List? ?? const []))
           PaymentMethod((p as Map)['id'].toString(), cleanText(p['title']), cleanText(p['description']))

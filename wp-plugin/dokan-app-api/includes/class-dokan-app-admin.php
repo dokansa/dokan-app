@@ -439,6 +439,12 @@ class Dokan_App_Admin {
 						<th scope="row"><label for="min_and">Android</label></th>
 						<td><input id="min_and" class="small-text" dir="ltr" name="s[min_android]" value="<?php echo esc_attr( $s['min_android'] ); ?>"></td>
 					</tr>
+					<tr>
+						<th scope="row">نقل مستخدمي أندرويد</th>
+						<td><label><input type="checkbox" name="s[android_move]" value="1" <?php checked( ! empty( $s['android_move'] ) ); ?>>
+							اطلب من مستخدمي تطبيق أندرويد القديم تنزيل التطبيق الجديد (sa.dokansa.shop)</label>
+							<p class="description">فعّلها فقط بعد ما التطبيق الجديد ينزل على Google Play.</p></td>
+					</tr>
 				</table>
 
 				<?php submit_button( 'حفظ الإعدادات' ); ?>
@@ -597,6 +603,7 @@ class Dokan_App_Admin {
 		};
 		$new['min_ios']              = $ver( trim( $get( 'min_ios' ) ) );
 		$new['min_android']          = $ver( trim( $get( 'min_android' ) ) );
+		$new['android_move']         = '1' === $get( 'android_move' );
 
 		$banners = array();
 		$raw_b   = isset( $_POST['banners'] ) && is_array( $_POST['banners'] ) ? wp_unslash( $_POST['banners'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput

@@ -39,6 +39,8 @@ class Dokan_App_Helpers {
 			'banners'              => array(),
 			'min_ios'              => '1.0.0',
 			'min_android'          => '1.0.0',
+			// Old Play app (com.dokansa.myDokansa) users are asked to move to the new one.
+			'android_move'         => false,
 			// v1.1 — smart search / assistant.
 			'claude_model'         => 'claude-haiku-5-5',
 			'assistant_enabled'    => false,

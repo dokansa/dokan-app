@@ -457,6 +457,8 @@ class Dokan_App_REST {
 					'payment_methods'      => self::config_payment_methods(),
 					'categories'           => $cached['categories'],
 					'banners'              => $banners,
+					// Package the old Android app should send its users to ('' = stay).
+					'android_move_to'      => Dokan_App_Helpers::setting( 'android_move' ) ? 'sa.dokansa.shop' : '',
 					'min_app_version'      => array(
 						'ios'     => (string) Dokan_App_Helpers::setting( 'min_ios' ),
 						'android' => (string) Dokan_App_Helpers::setting( 'min_android' ),

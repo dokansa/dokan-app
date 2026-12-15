@@ -22,9 +22,81 @@ class UpdateGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cfg = ref.watch(configProvider).valueOrNull;
     if (cfg == null) return child;
+    final move = cfg.androidMoveTo;
+    if (Platform.isAndroid && move.isNotEmpty && move != kPlayPackage) {
+      return _MoveToNewApp(package: move, child: child);
+    }
     final min = Platform.isIOS ? cfg.minIos : cfg.minAndroid;
     if (min <= 0 || kAppCode >= min) return child;
     return const _UpdateRequired();
+  }
+}
+
+/// Shown in the old Android app (com.dokansa.myDokansa): the store moved to a new Play app.
+/// The customer can still continue in this app for now with "لاحقاً".
+class _MoveToNewApp extends StatefulWidget {
+  const _MoveToNewApp({required this.package, required this.child});
+  final String package;
+  final Widget child;
+
+  @override
+  State<_MoveToNewApp> createState() => _MoveToNewAppState();
+}
+
+class _MoveToNewAppState extends State<_MoveToNewApp> {
+  static bool _later = false; // once per app launch
+
+  Future<void> _open() async {
+    for (final u in [
+      Uri.parse('market://details?id=${widget.package}'),
+      Uri.parse('https://play.google.com/store/apps/details?id=${widget.package}'),
+    ]) {
+      try {
+        if (await launchUrl(u, mode: LaunchMode.externalApplication)) return;
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_later) return widget.child;
+    return Scaffold(
+      backgroundColor: C.ground,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 28),
+          child: Column(
+            children: [
+              const Spacer(),
+              Image.asset('assets/brand/logo_circle.png', width: 150, height: 150),
+              const SizedBox(height: 28),
+              Text(context.tr('تطبيق دكان الجديد صار جاهز 🎉', 'The new Dokan app is here 🎉'),
+                  textAlign: TextAlign.center, style: display(24, weight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              Text(
+                context.tr(
+                  'نقلنا التطبيق لنسخة جديدة على Google Play. نزّله الآن وسجّل دخولك برقم جوالك، وتلقى طلباتك وعناوينك فيه زي ما هي. هذا التطبيق بيتوقف قريباً.',
+                  'We moved to a new app on Google Play. Install it now and sign in with your mobile number; your orders and addresses are all there. This app will stop working soon.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15.5, height: 1.7, color: C.muted),
+              ),
+              const Spacer(),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: _open,
+                child: Text(context.tr('نزّل التطبيق الجديد', 'Get the new app'), style: const TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => setState(() => _later = true),
+                child: Text(context.tr('لاحقاً', 'Later')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
