@@ -45,7 +45,12 @@ class ApiClient {
       validateStatus: (s) => s != null && s < 500,
     ));
     final client = ApiClient._(dio, secure, prefs);
-    client.authToken = await secure.read(key: _kAuth);
+    // Never let a slow or stuck Keychain hold the app on a blank screen.
+    try {
+      client.authToken = await secure.read(key: _kAuth).timeout(const Duration(seconds: 3));
+    } catch (_) {
+      client.authToken = null;
+    }
     client.cartToken = prefs.getString(_kCart);
     client.nonce = prefs.getString(_kNonce);
     dio.interceptors.add(InterceptorsWrapper(
