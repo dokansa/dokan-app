@@ -333,7 +333,24 @@ def shots():
             print(loc, x['attributes']['screenshotDisplayType'], [y['attributes'].get('assetDeliveryState', {}).get('state') for y in j2.get('data', [])])
 
 
-COMMANDS = {'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots}
+def release():
+    """Publish the approved version that waits for the developer (PENDING_DEVELOPER_RELEASE)."""
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    s, vers = call('GET', f'/apps/{aid}/appStoreVersions?filter[platform]=IOS')
+    v = next((x for x in vers['data'] if x['attributes'].get('appStoreState') == 'PENDING_DEVELOPER_RELEASE'), None)
+    if not v:
+        print('nothing to release', [(x['attributes'].get('versionString'), x['attributes'].get('appStoreState')) for x in vers['data']])
+        return
+    s, j = call('POST', '/appStoreVersionReleaseRequests', {
+        'data': {'type': 'appStoreVersionReleaseRequests',
+                 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': v['id']}}}}})
+    print('release request', s, str(j)[:300])
+    s, j = call('GET', f'/appStoreVersions/{v["id"]}')
+    print('version', j['data']['attributes'].get('versionString'), j['data']['attributes'].get('appStoreState'))
+
+
+COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots}
 
 
 if __name__ == '__main__':
