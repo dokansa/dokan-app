@@ -467,3 +467,28 @@ final becauseSearchedProvider = FutureProvider<(String, List<Product>)?>((ref) a
     return null;
   }
 });
+
+
+/// Suggestions under the cart: best sellers from the shelves of what's in the cart
+/// (falls back to the store's best sellers). Key: the cart's product ids.
+final cartSuggestionsProvider = FutureProvider.family<List<Product>, String>((ref, key) async {
+  final ids = key.split(',').map(int.tryParse).whereType<int>().toSet();
+  final store = ref.watch(storeApiProvider);
+  int? category;
+  if (ids.isNotEmpty) {
+    try {
+      final inCart = await ref.watch(productsByIdsProvider(idsKey(ids.take(6))).future);
+      final counts = <int, int>{};
+      for (final p in inCart) {
+        if (p.categoryIds.isNotEmpty) counts[p.categoryIds.last] = (counts[p.categoryIds.last] ?? 0) + 1;
+      }
+      if (counts.isNotEmpty) category = (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+    } catch (_) {}
+  }
+  try {
+    final (list, _) = await store.products(category: category, orderBy: 'popularity', perPage: 12);
+    return list.where((p) => !ids.contains(p.id)).take(10).toList();
+  } catch (_) {
+    return const [];
+  }
+});

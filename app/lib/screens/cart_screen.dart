@@ -12,6 +12,7 @@ import '../services/location_service.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/shop_ui.dart';
 import '../widgets/permission_prompts.dart';
 import '../widgets/pay_logos.dart';
 import 'payment_screen.dart';
@@ -96,6 +97,59 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   final _note = TextEditingController();
   bool _placing = false;
   bool _busy = false;
+
+  /// Cart lines we already warned about (once per app run).
+  static final _lowWarned = <String>{};
+
+  void _maybeWarnLowStock(Cart cart) {
+    if (widget.checkout) return;
+    final low = cart.items.where((i) => !i.unavailable && i.lowStock > 0 && !_lowWarned.contains(i.key)).toList();
+    if (low.isEmpty) return;
+    for (final i in low) {
+      _lowWarned.add(i.key);
+    }
+    final it = low.first;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: C.surface,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  ctx.tr('الكمية قليلة! باقي ${it.lowStock} فقط', 'Almost gone! Only ${it.lowStock} left'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.accentText),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(width: 110, height: 110, child: NetImage(it.image, tint: C.photo, radius: 6, padding: 6)),
+                const SizedBox(height: 8),
+                Text(it.name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, height: 1.4)),
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.push('/checkout');
+                  },
+                  child: Text(ctx.tr('أكمل الطلب قبل ما ينفد', 'Check out before it runs out')),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: TextButton.styleFrom(foregroundColor: C.muted, minimumSize: const Size.fromHeight(44)),
+                  child: Text(ctx.tr('لاحقاً', 'Later')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
 
   @override
   void dispose() {
@@ -244,6 +298,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
         error: (e, _) => ErrorBox(e, onRetry: () => ref.invalidate(cartProvider)),
         data: (cart) {
           if (cart.isEmpty) return const _EmptyCart();
+          if (ref.read(sessionProvider) != null) _maybeWarnLowStock(cart);
           final methods = _methods(cart, config);
           if (_method == null || !methods.any((m) => m.id == _method)) {
             _method = methods.isEmpty ? null : methods.first.id;
@@ -296,6 +351,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                     ),
                   const _DeliveryStrip(),
                   const SizedBox(height: 14),
+                  _CartSuggestions(cart: cart),
                   ],
                   if (widget.checkout) ...[
                   if (user == null)
@@ -334,7 +390,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           ),
                         ]),
                       ),
-                    for (final m in methods)
+                    for (final m in methods) ...[
                       _OptionTile(
                         title: m.title,
                         subtitle: m.description,
@@ -345,6 +401,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           _guard(() => ref.read(cartProvider.notifier).selectPayment(m.id));
                         },
                       ),
+                      if (m.id.contains('tabby') || m.id.contains('tamara'))
+                        _Installments(total: cart.total, provider: m.id.contains('tabby') ? 'تابي' : 'تمارا'),
+                    ],
                     const SizedBox(height: 6),
                     TextField(
                       controller: _note,
@@ -360,6 +419,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   const SizedBox(height: 14),
                   _StepTitle(icon: Icons.receipt_long_outlined, text: context.tr('ملخص الطلب', 'Order summary')),
                   _SummaryCard(cart: cart),
+                  const SizedBox(height: 14),
+                  const _ShopSafely(),
                   if (user != null) const PolicyConsentLine(),
                   ],
                 ],
@@ -1470,6 +1531,132 @@ class _CheckoutItems extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// Tabby / Tamara: how the total splits into 4 monthly payments (the provider has the final say).
+class _Installments extends StatelessWidget {
+  const _Installments({required this.total, required this.provider});
+  final Money total;
+  final String provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final part = Money((total.minor / 4).ceil(), total.unit);
+    final labels = [
+      context.tr('اليوم', 'Today'),
+      context.tr('بعد شهر', 'In 1 month'),
+      context.tr('بعد شهرين', 'In 2 months'),
+      context.tr('بعد 3 أشهر', 'In 3 months'),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(color: C.ground, borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr('قسّمها على 4 دفعات بدون فوائد مع $provider', 'Split into 4 interest-free payments with $provider'),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var i = 0; i < 4; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: C.surface,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: i == 0 ? C.ink : C.line),
+                    ),
+                    child: Column(
+                      children: [
+                        FittedBox(child: Text(part.label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
+                        const SizedBox(height: 2),
+                        Text(labels[i], style: const TextStyle(fontSize: 11.5, color: C.muted)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(context.tr('تقريبي — $provider يحدد المبالغ النهائية عند الدفع.', 'Approximate — $provider sets the final amounts.'),
+              style: const TextStyle(fontSize: 11.5, color: C.muted)),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Shop safely" badges at the end of the payment page.
+class _ShopSafely extends StatelessWidget {
+  const _ShopSafely();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget item(IconData i, String t) => Expanded(
+          child: Column(
+            children: [
+              ExcludeSemantics(child: Icon(i, color: C.brand, size: 24)),
+              const SizedBox(height: 4),
+              Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.3)),
+            ],
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      decoration: BoxDecoration(color: C.brandWash, borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        children: [
+          Text(context.tr('تسوّق بأمان', 'Shop safely'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.brand)),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              item(Icons.lock_outline_rounded, context.tr('دفع آمن ومشفّر', 'Secure payment')),
+              item(Icons.verified_outlined, context.tr('منتجات أصلية', 'Genuine products')),
+              item(Icons.local_shipping_outlined, context.tr('توصيل سريع', 'Fast delivery')),
+              item(Icons.support_agent_outlined, context.tr('دعم العملاء', 'Customer support')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "You may also like" under the cart: popular products from the cart's own shelves.
+class _CartSuggestions extends ConsumerWidget {
+  const _CartSuggestions({required this.cart});
+  final Cart cart;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final res = ref.watch(cartSuggestionsProvider(idsKey(cart.items.map((i) => i.productId))));
+    final list = res.valueOrNull ?? const <Product>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 6),
+        Text(context.tr('ممكن يعجبك', 'You may also like'),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          gridDelegate: productGridDelegate(context),
+          itemCount: list.length,
+          itemBuilder: (_, i) => ProductCard(list[i], index: i, width: null, key: ValueKey('cs-${list[i].id}')),
+        ),
+      ],
     );
   }
 }
