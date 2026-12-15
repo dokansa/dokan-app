@@ -175,6 +175,9 @@ class CartItem {
     this.isBundle = false,
     this.maxQty = 0,
     this.soldOut = false,
+    this.unitPrice,
+    this.regularPrice,
+    this.lowStock = 0,
     List<CartItem>? parts,
   }) : parts = parts ?? <CartItem>[];
 
@@ -183,6 +186,27 @@ class CartItem {
 
   /// Sold out (or no longer for sale) since it was added to the cart.
   final bool soldOut;
+
+  /// Price of one piece now, and before any sale (null when the store didn't send them).
+  final Money? unitPrice;
+  final Money? regularPrice;
+
+  /// Pieces left when stock is low (0 = not low).
+  final int lowStock;
+
+  /// Whole-number discount on one piece (0 = none).
+  int get discountPercent {
+    final u = unitPrice, r = regularPrice;
+    if (u == null || r == null || r.minor <= 0 || u.minor >= r.minor) return 0;
+    return (((r.minor - u.minor) * 100) / r.minor).round();
+  }
+
+  /// Money saved on this line (all pieces).
+  int get savingMinor {
+    final u = unitPrice, r = regularPrice;
+    if (u == null || r == null || u.minor >= r.minor) return 0;
+    return (r.minor - u.minor) * quantity;
+  }
 
   /// This line, or something inside its bundle, can't be bought now.
   bool get unavailable => soldOut || parts.any((p) => p.soldOut);
@@ -282,6 +306,13 @@ class Cart {
         bundledBy: '${ext['bundled_by'] ?? ''}',
         isBundle: ext['is_bundle'] == true,
         soldOut: ext['out_of_stock'] == true,
+        unitPrice: (m['prices'] is Map && (m['prices'] as Map)['price'] != null)
+            ? Money.store((m['prices'] as Map)['price'], (m['prices'] as Map)['currency_minor_unit'] ?? unit)
+            : null,
+        regularPrice: (m['prices'] is Map && (m['prices'] as Map)['regular_price'] != null)
+            ? Money.store((m['prices'] as Map)['regular_price'], (m['prices'] as Map)['currency_minor_unit'] ?? unit)
+            : null,
+        lowStock: _int(m['low_stock_remaining']),
         key: m['key'].toString(),
         productId: _int(m['id']),
         name: cleanText(m['name']),

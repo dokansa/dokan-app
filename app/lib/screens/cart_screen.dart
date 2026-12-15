@@ -136,6 +136,9 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     if (saved == true && mounted) showMessage(context, context.tr('تم حفظ العنوان', 'Address saved'));
   }
 
+  /// What the customer saves on sale prices across the cart (minor units).
+  int _saving(Cart cart) => cart.items.where((i) => !i.unavailable).fold(0, (n, i) => n + i.savingMinor);
+
   Future<void> _place(Cart cart) async {
     if (cart.items.any((i) => i.unavailable)) {
       return showMessage(
@@ -197,7 +200,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       } else {
         showMessage(
           context,
-          context.tr('ما اكتمل الدفع. منتجاتك باقية في السلة — اضغط «أكّد الطلب» مرة ثانية لما تكون جاهز.',
+          context.tr('ما اكتمل الدفع. منتجاتك باقية في السلة — اضغط «إتمام الطلب» مرة ثانية لما تكون جاهز.',
               "Payment wasn't completed. Your items are still in the cart — tap Place order again when you're ready."),
           error: true,
         );
@@ -251,7 +254,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           return Stack(
             children: [
               ListView(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, barBottom + 96),
+                padding: EdgeInsets.fromLTRB(12, 4, 12, barBottom + 96),
                 children: [
                   // Available items first; sold-out ones go to the bottom under their own heading.
                   for (final item in cart.items.where((i) => !i.unavailable))
@@ -352,15 +355,17 @@ class _CartScreenState extends ConsumerState<CartScreen> {
               ),
               if (MediaQuery.viewInsetsOf(context).bottom == 0)
               PositionedDirectional(
-                start: 12,
-                end: 12,
-                bottom: barBottom,
+                start: 0,
+                end: 0,
+                bottom: barBottom - 10,
                 child: _CheckoutBar(
                   total: cart.total.label,
+                  before: _saving(cart) > 0 ? Money(cart.total.minor + _saving(cart), cart.total.unit).label : null,
+                  percent: _saving(cart) > 0 ? ((_saving(cart) * 100) / (cart.total.minor + _saving(cart))).round() : 0,
                   busy: _busy || _placing,
                   label: user == null
                       ? context.tr('سجّل دخولك وكمّل', 'Sign in to continue')
-                      : context.tr('أكّد الطلب', 'Place order'),
+                      : context.tr('إتمام الطلب (${cart.itemsCount})', 'Checkout (${cart.itemsCount})'),
                   onPressed: user == null ? () => context.push('/login') : () => _place(cart),
                 ),
               ),
@@ -467,12 +472,11 @@ class _CartLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final out = item.unavailable;
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
       decoration: BoxDecoration(
-        color: out ? C.surface.withValues(alpha: 0.55) : C.surface,
-        borderRadius: BorderRadius.circular(R.card),
-        border: out ? Border.all(color: C.accentText.withValues(alpha: 0.35)) : null,
+        color: out ? C.surface.withValues(alpha: 0.6) : C.surface,
+        border: const Border(bottom: BorderSide(color: C.line)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,38 +485,78 @@ class _CartLine extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             onTap: () => context.push('/product/${item.productId}'),
             child: SizedBox(
-              width: 84,
-              height: 84,
+              width: 96,
+              height: 96,
               child: out
                   ? Opacity(
                       opacity: 0.45,
                       child: ColorFiltered(
                         colorFilter: _greyscale,
-                        child: NetImage(item.image, tint: C.tints[item.productId % C.tints.length], padding: 6),
+                        child: NetImage(item.image, tint: C.photo, radius: 4, padding: 6),
                       ),
                     )
-                  : NetImage(item.image, tint: C.tints[item.productId % C.tints.length], padding: 6),
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        NetImage(item.image, tint: C.photo, radius: 4, padding: 6),
+                        if (item.lowStock > 0)
+                          PositionedDirectional(
+                            start: 0,
+                            end: 0,
+                            bottom: 0,
+                            child: Container(
+                              color: const Color(0xC7121212),
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                context.tr('باقي ${item.lowStock} فقط', 'Only ${item.lowStock} left'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             // At least as tall as the photo, and taller when the name + bundle line need it.
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 84),
+              constraints: const BoxConstraints(minHeight: 96),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                        height: 1.35,
-                        color: out ? C.muted : null,
-                      )),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(item.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13.5,
+                              height: 1.4,
+                              color: out ? C.muted : C.ink,
+                            )),
+                      ),
+                      if (!out)
+                        SizedBox(
+                          width: 36,
+                          height: 32,
+                          child: IconButton(
+                            onPressed: busy ? null : onRemove,
+                            tooltip: context.tr('حذف', 'Remove'),
+                            padding: EdgeInsets.zero,
+                            iconSize: 20,
+                            color: C.muted,
+                            icon: const Icon(Icons.delete_outline_rounded),
+                          ),
+                        ),
+                    ],
+                  ),
                   if (out)
                     Container(
                       margin: const EdgeInsets.only(top: 4),
@@ -543,13 +587,12 @@ class _CartLine extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          item.lineTotal.label,
-                          style: display(15, weight: FontWeight.w700).copyWith(
-                            color: out ? C.muted : null,
-                            decoration: out ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
+                        child: out
+                            ? Text(
+                                item.lineTotal.label,
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.muted, decoration: TextDecoration.lineThrough),
+                              )
+                            : _LinePrice(item: item),
                       ),
                       if (out) ...[
                         OutlinedButton(
@@ -983,34 +1026,93 @@ class _SummaryCard extends StatelessWidget {
 }
 
 /// Compact bar that floats just above the tab bar: total + main button.
+/// One piece's price: sale price in red, the old price crossed out, and the "-12%" tag.
+class _LinePrice extends StatelessWidget {
+  const _LinePrice({required this.item});
+  final CartItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = item.unitPrice ?? item.lineTotal;
+    final pct = item.discountPercent;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 2,
+      children: [
+        Text(u.label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: pct > 0 ? C.accentText : C.ink)),
+        if (pct > 0 && item.regularPrice != null)
+          Text(item.regularPrice!.label,
+              style: const TextStyle(fontSize: 12, color: C.faint, decoration: TextDecoration.lineThrough)),
+        if (pct > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+            decoration: BoxDecoration(color: C.accentText.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(3)),
+            child: Text('-$pct%',
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.accentText)),
+          ),
+      ],
+    );
+  }
+}
+
+/// Bottom bar: total in red, what it was before discounts crossed out, the discount tag,
+/// and the black checkout button with the number of pieces.
 class _CheckoutBar extends StatelessWidget {
-  const _CheckoutBar({required this.total, required this.busy, required this.label, required this.onPressed});
+  const _CheckoutBar({
+    required this.total,
+    required this.busy,
+    required this.label,
+    required this.onPressed,
+    this.before,
+    this.percent = 0,
+  });
   final String total;
   final bool busy;
   final String label;
   final VoidCallback onPressed;
+  final String? before;
+  final int percent;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: const BoxDecoration(
         color: C.surface,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x1A13201F), blurRadius: 24, offset: Offset(0, 6))],
+        border: Border(top: BorderSide(color: C.line)),
       ),
       child: Row(
         children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(context.tr('الإجمالي', 'Total'), style: const TextStyle(fontSize: 12, color: C.muted)),
-              Text(total, style: display(20, weight: FontWeight.w700)),
-            ],
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(total,
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: percent > 0 ? C.accentText : C.ink)),
+                if (before != null && percent > 0)
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(before!, style: const TextStyle(fontSize: 12, color: C.faint, decoration: TextDecoration.lineThrough)),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                        color: C.accentText,
+                        child: Text(context.tr('خصم $percent%', '$percent% off'),
+                            style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
-          Expanded(
+          SizedBox(
+            width: 190,
             child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               onPressed: busy ? null : onPressed,
