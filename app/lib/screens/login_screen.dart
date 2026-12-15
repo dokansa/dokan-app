@@ -112,7 +112,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with WidgetsBindingOb
 
   Future<void> _send(String? channel) async {
     if (!_validPhone) {
-      return showMessage(context, context.tr('اكتب رقم جوال سعودي صحيح مثل 05xxxxxxxx', 'Enter a valid Saudi mobile number, e.g. 05xxxxxxxx'),
+      return showMessage(context, context.tr('اكتب رقم جوال سعودي صحيح يبدأ بـ 5', 'Enter a valid Saudi mobile number, e.g. 05xxxxxxxx'),
           error: true);
     }
     setState(() => _busy = true);
@@ -182,6 +182,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with WidgetsBindingOb
         ),
       ),
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
         children: [
           Align(
@@ -211,7 +212,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with WidgetsBindingOb
                 LengthLimitingTextInputFormatter(16),
               ],
               style: const TextStyle(fontSize: 18, letterSpacing: 1),
-              decoration: const InputDecoration(hintText: '05xxxxxxxx', prefixIcon: Icon(Icons.phone_iphone_rounded)),
+              decoration: const InputDecoration(
+                hintText: '5XXXXXXXX',
+                prefixIcon: Padding(
+                  padding: EdgeInsetsDirectional.only(start: 14, end: 8),
+                  child: Text('+966', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                ),
+                prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+              ),
               onSubmitted: (_) => _send(channels.isEmpty ? null : channels.first),
             ),
             const SizedBox(height: 16),

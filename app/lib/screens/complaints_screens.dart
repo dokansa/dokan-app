@@ -91,6 +91,7 @@ class ComplaintsScreen extends ConsumerWidget {
           loading: () => const LoadingBox(),
           error: (e, _) => ErrorBox(e, onRetry: () => ref.invalidate(complaintsProvider)),
           data: (items) => ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
             children: [
               const _PolicyNote(),
@@ -427,6 +428,7 @@ class _ComplaintFormState extends ConsumerState<ComplaintFormScreen> {
           final warnings = ((_policy['warnings'] as List?) ?? const []).map((e) => '$e').toList();
           final blocked = _policy['blocked']?.toString();
           return ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
             children: [
               Text(context.tr('وش صار؟', 'What happened?'), style: display(18)),
@@ -747,6 +749,7 @@ class _ComplaintScreenState extends ConsumerState<ComplaintScreen> {
               child: RefreshIndicator(
                 onRefresh: () => ref.refresh(complaintProvider(widget.id).future),
                 child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   children: [
                     Container(

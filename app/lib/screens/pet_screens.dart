@@ -24,6 +24,7 @@ class PetScreen extends ConsumerWidget {
 
     return Scaffold(
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.only(bottom: 40),
         children: [
           Container(
@@ -283,6 +284,7 @@ class _PetEditScreenState extends ConsumerState<PetEditScreen> {
       body: Form(
         key: _form,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
           children: [
             Text(context.tr('نوعه', 'Type'), style: const TextStyle(fontWeight: FontWeight.w600)),

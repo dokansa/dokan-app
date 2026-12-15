@@ -127,6 +127,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             SizedBox(
               height: 48,
               child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
@@ -154,6 +155,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             ),
           Expanded(
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               controller: _scroll,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: [
