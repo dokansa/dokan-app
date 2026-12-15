@@ -569,7 +569,7 @@ class _CategoryGrid extends StatelessWidget {
     if (categories.isEmpty) return const SizedBox.shrink();
     final scale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(1.0, 1.6);
     final cell = 62 + 6 + 34 * scale;
-    final rows = categories.length > 5 ? 2 : 1;
+    final rows = categories.length > 10 ? 2 : 1;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       padding: const EdgeInsets.symmetric(vertical: 10),
