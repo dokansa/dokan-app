@@ -116,8 +116,7 @@ void main() {
     router.pop();
     await visit('search_empty', () => router.push('/search'), pages: 0);
     router.pop();
-    await visit('search_photo', () => router.push('/search-photo'), pages: 0);
-    router.pop();
+    // Photo search opens the camera at once (by design) — skipped on the emulator.
     await visit('assistant', () => router.push('/assistant'), pages: 1);
     router.pop();
 
