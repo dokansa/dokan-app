@@ -119,6 +119,7 @@ class StoreApi {
       },
     }, timeout: const Duration(seconds: 90)) as Map;
     final pr = (d['payment_result'] as Map?) ?? const {};
+    _c.clearCatalogCache(); // stock just changed
     return CheckoutResult(
       orderId: int.tryParse('${d['order_id']}') ?? 0,
       status: d['status']?.toString() ?? '',

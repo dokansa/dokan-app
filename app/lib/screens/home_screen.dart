@@ -73,16 +73,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       try {
         interests = await ref.read(interestsProvider.future);
       } catch (_) {}
-      for (final q in interests.searches.take(2)) {
-        try {
-          final r = await ref.read(appApiProvider).search(q);
-          if (r.productIds.isNotEmpty) sources.add(_Source.search(r.productIds));
-        } catch (_) {}
-      }
       for (final c in interests.categories.take(3)) {
         sources.add(_Source.category(c));
       }
       sources.add(_Source.popular());
+      if (!mounted) return;
+      // Products start showing right away; the customer's searches are looked up at the same
+      // time and join the wall as soon as they are ready.
+      _sources = sources;
+      final first = _loadMore();
+      final api = ref.read(appApiProvider);
+      final found = await Future.wait([
+        for (final q in interests.searches.take(2))
+          api.search(q).then((r) => r.productIds).catchError((_) => const <int>[]),
+      ]);
+      for (final ids in found.reversed) {
+        if (ids.isNotEmpty && identical(_sources, sources)) _sources.insert(0, _Source.search(ids));
+      }
+      await first;
+      await _loadMore();
+      return;
     }
     if (!mounted) return;
     _sources = sources;

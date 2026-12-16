@@ -109,8 +109,41 @@ class ApiClient {
     await _prefs.remove(_kNonce);
   }
 
-  Future<dynamic> get(String url, {Map<String, dynamic>? query}) =>
-      _send(() => dio.get(url, queryParameters: query));
+  Future<dynamic> get(String url, {Map<String, dynamic>? query}) async {
+    final key = _cacheKey(url, query);
+    final hit = key == null ? null : _cache[key];
+    if (hit != null && hit.fresh) return hit.data;
+    try {
+      final data = await _send(() => dio.get(url, queryParameters: query));
+      if (key != null) _remember(key, data, 1);
+      return data;
+    } on ApiError {
+      // No connection or a hiccup: show what we had rather than an error.
+      if (hit != null) return hit.data;
+      rethrow;
+    }
+  }
+
+  // ---- Short in-memory cache of public catalogue reads (product lists, categories, config) ----
+  // Going back to a page, or opening one seen a moment ago, is instant; prices and stock are
+  // re-read after [_ttl]. The cart, checkout, orders and account are never cached.
+  static const _ttl = Duration(minutes: 3);
+  final _cache = <String, _Cached>{};
+
+  String? _cacheKey(String url, Map<String, dynamic>? query) {
+    final public = url.contains('/wc/store/v1/products') || url.endsWith('/dokan-app/v1/config');
+    if (!public) return null;
+    final q = (query ?? const {}).entries.map((e) => '${e.key}=${e.value}').toList()..sort();
+    return '${AppLang.code}|$url?${q.join('&')}';
+  }
+
+  void _remember(String key, dynamic data, int pages) {
+    if (_cache.length > 200) _cache.remove(_cache.keys.first);
+    _cache[key] = _Cached(data, pages, DateTime.now().add(_ttl));
+  }
+
+  /// Forget cached catalogue reads (e.g. after an order changes stock).
+  void clearCatalogCache() => _cache.clear();
 
   Future<dynamic> post(String url, {Object? body, Map<String, String>? headers, Duration? timeout}) => _send(() => dio.post(
         url,
@@ -126,13 +159,22 @@ class ApiClient {
 
   /// GET that also returns the X-WP-TotalPages header (for paging product lists).
   Future<(dynamic, int)> getPaged(String url, {Map<String, dynamic>? query}) async {
+    final key = _cacheKey(url, query);
+    final hit = key == null ? null : _cache[key];
+    if (hit != null && hit.fresh) return (hit.data, hit.pages);
     late Response res;
-    final data = await _send(() async {
-      res = await dio.get(url, queryParameters: query);
-      return res;
-    });
-    final pages = int.tryParse(res.headers.value('x-wp-totalpages') ?? '') ?? 1;
-    return (data, pages);
+    try {
+      final data = await _send(() async {
+        res = await dio.get(url, queryParameters: query);
+        return res;
+      });
+      final pages = int.tryParse(res.headers.value('x-wp-totalpages') ?? '') ?? 1;
+      if (key != null) _remember(key, data, pages);
+      return (data, pages);
+    } on ApiError {
+      if (hit != null) return (hit.data, hit.pages);
+      rethrow;
+    }
   }
 
   /// Called when the store rejects the saved login (expired, or signed out on another phone),
@@ -173,4 +215,12 @@ class ApiClient {
   }
 
   static String _stripTags(String s) => s.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+}
+
+class _Cached {
+  _Cached(this.data, this.pages, this.until);
+  final dynamic data;
+  final int pages;
+  final DateTime until;
+  bool get fresh => DateTime.now().isBefore(until);
 }

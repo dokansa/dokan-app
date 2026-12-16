@@ -82,9 +82,13 @@ class Product {
     this.lowStock = 0,
     this.rating = 0,
     this.reviewCount = 0,
+    this.thumbs = const [],
   });
 
   final List<int> categoryIds;
+
+  /// Small versions of [images] (~430px webp, ~15KB) for cards and lists.
+  final List<String> thumbs;
 
   /// Pieces left when the store says stock is low (0 = not low / not tracked).
   final int lowStock;
@@ -114,16 +118,21 @@ class Product {
   final List<String> categories;
   final String permalink;
 
-  String? get image => images.isEmpty ? null : images.first;
+  /// Card / list photo: the small version when the store has one.
+  String? get image => thumbs.isNotEmpty ? thumbs.first : (images.isEmpty ? null : images.first);
   bool get isVariable => type == 'variable' && variations.isNotEmpty;
 
   factory Product.fromJson(Map<String, dynamic> j) {
     final prices = (j['prices'] as Map?) ?? const {};
     final unit = prices['currency_minor_unit'];
     final imgs = <String>[];
+    final thumbs = <String>[];
     for (final i in (j['images'] as List? ?? const [])) {
-      final src = (i as Map)['src'] ?? i['thumbnail'];
-      if (src is String && src.isNotEmpty) imgs.add(src);
+      final m = i as Map;
+      final src = _galleryImage(m);
+      if (src.isNotEmpty) imgs.add(src);
+      final t = (m['thumbnail'] ?? '').toString();
+      thumbs.add(t.isNotEmpty ? t : src);
     }
     final vars = <ProductVariation>[];
     for (final v in (j['variations'] as List? ?? const [])) {
@@ -158,8 +167,28 @@ class Product {
       lowStock: _int(j['low_stock_remaining']),
       rating: _dbl(j['average_rating']) ?? 0,
       reviewCount: _int(j['review_count']),
+      thumbs: thumbs.where((t) => t.isNotEmpty).toList(),
     );
   }
+}
+
+/// Product-page photo: a ~600–900px size from the store's srcset (sharp on phones, a fraction
+/// of the original's weight); the original only when there is nothing smaller.
+String _galleryImage(Map m) {
+  final src = (m['src'] ?? m['thumbnail'] ?? '').toString();
+  final set = (m['srcset'] ?? '').toString();
+  String best = '';
+  var bestW = 0;
+  for (final part in set.split(',')) {
+    final bits = part.trim().split(RegExp(r'\s+'));
+    if (bits.length != 2 || !bits[1].endsWith('w')) continue;
+    final w = int.tryParse(bits[1].substring(0, bits[1].length - 1)) ?? 0;
+    if (w >= 600 && w <= 900 && (bestW == 0 || w < bestW)) {
+      best = bits[0];
+      bestW = w;
+    }
+  }
+  return best.isNotEmpty ? best : src;
 }
 
 class CartItem {

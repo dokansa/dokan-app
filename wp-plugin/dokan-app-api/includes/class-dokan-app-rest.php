@@ -500,6 +500,7 @@ class Dokan_App_REST {
 		foreach ( Dokan_App_Helpers::languages() as $l ) {
 			delete_transient( self::config_cache_key( $l ) );
 		}
+		do_action( 'dokan_app_config_changed' );
 	}
 
 	/* ------------------------------------------------------------------

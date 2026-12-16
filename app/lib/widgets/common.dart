@@ -42,14 +42,23 @@ class NetImage extends StatelessWidget {
             ? placeholder
             : Padding(
                 padding: EdgeInsets.all(padding),
-                child: CachedNetworkImage(
-                  imageUrl: url!,
-                  fit: fit,
-                  color: tint == C.photo ? C.photo : null,
-                  colorBlendMode: tint == C.photo ? BlendMode.multiply : null,
-                  placeholder: (_, __) => placeholder,
-                  errorWidget: (_, __, ___) => placeholder,
-                ),
+                // Decoded at the size it is shown (not the file's full size): less memory, smoother scrolling.
+                child: LayoutBuilder(builder: (context, box) {
+                  final dpr = MediaQuery.devicePixelRatioOf(context);
+                  final w = box.maxWidth.isFinite && box.maxWidth > 0 ? (box.maxWidth * dpr).round() : null;
+                  return CachedNetworkImage(
+                    imageUrl: url!,
+                    fit: fit,
+                    memCacheWidth: w,
+                    fadeInDuration: const Duration(milliseconds: 120),
+                    fadeOutDuration: Duration.zero,
+                    placeholderFadeInDuration: Duration.zero,
+                    color: tint == C.photo ? C.photo : null,
+                    colorBlendMode: tint == C.photo ? BlendMode.multiply : null,
+                    placeholder: (_, __) => placeholder,
+                    errorWidget: (_, __, ___) => placeholder,
+                  );
+                }),
               ),
       ),
     );
