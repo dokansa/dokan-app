@@ -63,6 +63,14 @@ class ApiClient {
         if (AppConfig.stagingCookie.isNotEmpty) {
           options.headers['Cookie'] = 'dk_stg=${AppConfig.stagingCookie}';
         }
+        // Product / category lists and the store config are the same for everyone: they go out
+        // with no login or cart token, so the store's server can answer them from its cache.
+        final catalogue = options.method == 'GET' &&
+            (options.path.contains('/wc/store/v1/products') || options.path.endsWith('/dokan-app/v1/config'));
+        if (catalogue) {
+          handler.next(options);
+          return;
+        }
         final t = client.authToken;
         if (t != null) {
           options.headers['Authorization'] = 'Bearer $t';

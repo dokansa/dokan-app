@@ -61,12 +61,8 @@ class Dokan_App_Speed {
 	 */
 	public static function mark_cacheable( $response, $server, $request ) {
 		$public = ( $response instanceof WP_REST_Response )
-			&& 'GET' === $request->get_method()
 			&& 200 === $response->get_status()
-			&& self::is_public_route( $request->get_route() )
-			// Only requests that clearly come from the app and name their language.
-			&& ! empty( $_SERVER['HTTP_X_DOKAN_APP'] ) // phpcs:ignore WordPress.Security.NonceVerification
-			&& isset( $_GET['lang'] ); // phpcs:ignore WordPress.Security.NonceVerification
+			&& self::is_candidate( $request );
 
 		if ( ! $public ) {
 			// Everything else in the REST API (cart, checkout, orders, accounts, the site's own
@@ -76,6 +72,9 @@ class Dokan_App_Speed {
 		}
 
 		self::$public = true;
+		$headers = $response->get_headers();
+		unset( $headers['Cart-Token'], $headers['Nonce'], $headers['Set-Cookie'] );
+		$response->set_headers( $headers );
 		$response->header( 'Cache-Control', 'public, max-age=60, s-maxage=' . self::TTL );
 		$response->header( 'X-Dokan-App-Cache', 'public' );
 
@@ -94,10 +93,50 @@ class Dokan_App_Speed {
 	}
 
 	public static function default_nocache( $result, $server, $request ) {
-		if ( 'GET' !== $request->get_method() || ! self::is_public_route( $request->get_route() ) ) {
+		if ( self::is_candidate( $request ) ) {
+			// LiteSpeed Cache hard-blocks every /wc/store/ route because the cart lives there.
+			// Product and category lists carry no cart or customer data (and this request has no
+			// cart token, nonce or login), so for these only, drop that block.
+			self::unhook_store_api_block();
+		} else {
 			do_action( 'litespeed_control_set_nocache', 'dokan-app: private or non-catalogue REST call' );
 		}
 		return $result;
+	}
+
+	/**
+	 * A main-request GET of a public catalogue route, from the app, naming its language, and
+	 * carrying nothing personal (no login, cart token or nonce).
+	 */
+	private static function is_candidate( $request ) {
+		// phpcs:disable WordPress.Security.NonceVerification
+		return 'GET' === $request->get_method()
+			&& self::is_public_route( $request->get_route() )
+			&& ! empty( $_SERVER['HTTP_X_DOKAN_APP'] )
+			&& isset( $_GET['lang'] )
+			&& empty( $_SERVER['HTTP_AUTHORIZATION'] )
+			&& empty( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] )
+			&& empty( $_SERVER['HTTP_X_DOKAN_APP_TOKEN'] )
+			&& empty( $_SERVER['HTTP_CART_TOKEN'] )
+			&& empty( $_SERVER['HTTP_NONCE'] )
+			&& empty( $_COOKIE )
+			&& ! is_user_logged_in();
+		// phpcs:enable
+	}
+
+	private static function unhook_store_api_block() {
+		global $wp_filter;
+		if ( empty( $wp_filter['rest_pre_dispatch'] ) ) {
+			return;
+		}
+		foreach ( $wp_filter['rest_pre_dispatch']->callbacks as $priority => $callbacks ) {
+			foreach ( $callbacks as $cb ) {
+				$fn = $cb['function'];
+				if ( is_array( $fn ) && isset( $fn[1] ) && 'nocache_store_api' === $fn[1] ) {
+					remove_filter( 'rest_pre_dispatch', $fn, $priority );
+				}
+			}
+		}
 	}
 
 	public static function purge() {
