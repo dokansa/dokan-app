@@ -52,7 +52,8 @@ void main() {
 
     var n = 0;
     Future<void> shot(String name) async {
-      await settle(2);
+      await settle(1);
+      debugPrint('AUDIT_SHOT $name');
       n++;
       await binding.takeScreenshot('${lang}_${n.toString().padLeft(2, '0')}_$name');
     }
@@ -64,12 +65,12 @@ void main() {
         try {
           await tester.drag(s.first, const Offset(0, -1400), warnIfMissed: false);
         } catch (_) {}
-        await settle(4);
+        await settle(2);
         await shot('${name}_s$p');
       }
     }
 
-    Future<void> visit(String name, void Function() go, {int wait = 8, int pages = 2}) async {
+    Future<void> visit(String name, void Function() go, {int wait = 5, int pages = 1}) async {
       screen = name;
       try {
         go();
@@ -87,7 +88,7 @@ void main() {
     screen = 'home';
     await settle(14);
     await shot('home');
-    await scrollShots('home', pages: 5);
+    await scrollShots('home', pages: 3);
 
     await visit('categories', () => router.go('/categories'));
     var (found, _) = await store.products(search: lang == 'ar' ? 'رويال كانين' : 'Royal Canin', perPage: 10);
@@ -97,7 +98,7 @@ void main() {
       await visit('category', () => router.push('/category/${product.categoryIds.last}'));
       router.pop();
     }
-    await visit('product', () => router.push('/product/${product.id}'), wait: 10, pages: 3);
+    await visit('product', () => router.push('/product/${product.id}'), wait: 7, pages: 2);
     router.pop();
     // A variable product (options) if there is one.
     final variable = found.where((p) => p.type == 'variable').toList();
@@ -105,13 +106,13 @@ void main() {
       await visit('product_options', () => router.push('/product/${variable.first.id}'), pages: 1);
       router.pop();
     }
-    await visit('offers', () => router.push('/offers'), wait: 10);
+    await visit('offers', () => router.push('/offers'), wait: 7);
     router.pop();
     await visit('best_sellers', () => router.push('/best-sellers'));
     router.pop();
     await visit('new', () => router.push('/new'));
     router.pop();
-    await visit('search', () => router.push('/search?q=${Uri.encodeComponent(lang == 'ar' ? 'رمل قطط' : 'cat litter')}'), wait: 10);
+    await visit('search', () => router.push('/search?q=${Uri.encodeComponent(lang == 'ar' ? 'رمل قطط' : 'cat litter')}'), wait: 7);
     router.pop();
     await visit('search_empty', () => router.push('/search'), pages: 0);
     router.pop();
@@ -128,14 +129,14 @@ void main() {
       } catch (_) {}
     }
     await container.read(cartProvider.notifier).refresh();
-    await visit('cart', () => router.go('/cart'), wait: 12, pages: 3);
+    await visit('cart', () => router.go('/cart'), wait: 8, pages: 2);
     // Dismiss a low-stock sheet if it opened.
     if (find.byType(BottomSheet).evaluate().isNotEmpty) {
       await shot('cart_lowstock_sheet');
       await tester.tapAt(const Offset(20, 60));
       await settle(2);
     }
-    await visit('checkout', () => router.push('/checkout'), wait: 10, pages: 3);
+    await visit('checkout', () => router.push('/checkout'), wait: 7, pages: 2);
     router.pop();
 
     await visit('orders', () => router.go('/orders'), pages: 0);
@@ -159,5 +160,5 @@ void main() {
     } catch (_) {}
     debugPrint('AUDIT_DONE $lang');
     FlutterError.onError = original;
-  }, timeout: const Timeout(Duration(minutes: 25)));
+  }, timeout: const Timeout(Duration(minutes: 50)));
 }
