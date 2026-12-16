@@ -30,7 +30,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initial.trim().length >= 2) _submit(widget.initial);
+    // Opened with a query (from the home page, a banner…): search right away, but save it to
+    // recent searches only after the first frame — providers must not change mid-build.
+    final q = widget.initial.trim();
+    if (q.length >= 2) {
+      _ctrl.text = widget.initial;
+      _args = SearchArgs(q, ai: true, log: true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(recentSearchesProvider.notifier).add(q);
+      });
+    }
   }
 
   @override
