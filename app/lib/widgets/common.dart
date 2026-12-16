@@ -313,8 +313,11 @@ class ToggleRow extends StatelessWidget {
 }
 
 class RoundIconButton extends StatelessWidget {
-  const RoundIconButton({super.key, required this.icon, required this.label, this.onTap, this.color = C.surface});
+  const RoundIconButton(
+      {super.key, required this.icon, required this.label, this.onTap, this.color = C.surface, this.floating = false});
   final IconData icon;
+  /// Over page content (e.g. the product photo): round with a soft shadow so it never blends into text.
+  final bool floating;
   final String label;
   final VoidCallback? onTap;
   final Color color;
@@ -325,9 +328,11 @@ class RoundIconButton extends StatelessWidget {
       message: label,
       child: Material(
         color: color,
-        borderRadius: BorderRadius.circular(16),
+        elevation: floating ? 3 : 0,
+        shadowColor: const Color(0x40000000),
+        borderRadius: BorderRadius.circular(floating ? 23 : 16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(floating ? 23 : 16),
           onTap: onTap ?? () => context.pop(),
           child: SizedBox(width: 46, height: 46, child: Icon(icon, color: C.ink, size: 22)),
         ),

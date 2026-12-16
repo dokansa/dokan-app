@@ -318,7 +318,7 @@ class _PetEditScreenState extends ConsumerState<PetEditScreen> {
                 child: TextFormField(
                   controller: _weight,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: context.tr('الوزن بالكيلو (اختياري)', 'Weight in kg (optional)')),
+                  decoration: InputDecoration(labelText: context.tr('الوزن (كجم)', 'Weight (kg)')),
                 ),
               ),
               const SizedBox(width: 10),

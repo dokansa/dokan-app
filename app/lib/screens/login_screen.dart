@@ -201,7 +201,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with WidgetsBindingOb
           ),
           const SizedBox(height: 24),
           if (!_sent) ...[
-            TextField(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
               textDirection: TextDirection.ltr,
@@ -221,6 +223,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with WidgetsBindingOb
                 prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
               ),
               onSubmitted: (_) => _send(channels.isEmpty ? null : channels.first),
+            ),
             ),
             const SizedBox(height: 16),
             if (channels.isEmpty)

@@ -390,7 +390,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
             end: 12,
             child: Row(
               children: [
-                RoundIconButton(icon: Icons.arrow_back_rounded, label: context.tr('رجوع', 'Back')),
+                RoundIconButton(icon: Icons.arrow_back_rounded, label: context.tr('رجوع', 'Back'), floating: true),
                 const Spacer(),
                 _CartButton(onTap: () => context.go('/cart')),
               ],
@@ -461,6 +461,7 @@ class _CartButton extends ConsumerWidget {
             icon: Icons.shopping_bag_outlined,
             label: n > 0 ? context.tr('السلة، فيها $n', 'Cart, $n items') : context.tr('السلة', 'Cart'),
             onTap: onTap,
+            floating: true,
           ),
           if (n > 0)
             PositionedDirectional(
