@@ -15,6 +15,9 @@ class Dokan_App_Speed {
 	const TAG = 'dokan_app_catalog';
 	const TTL = 300;
 
+	/** True once the current request is known to be a public catalogue read. */
+	private static $public = false;
+
 	/** Routes that are the same for every visitor (the app adds ?lang= so each language is its own entry). */
 	const PUBLIC_ROUTES = array(
 		'#^/wc/store/v1/products/?$#',
@@ -27,6 +30,9 @@ class Dokan_App_Speed {
 
 	public static function init() {
 		add_filter( 'rest_post_dispatch', array( __CLASS__, 'mark_cacheable' ), 999, 3 );
+		// WooCommerce's Store API defines DONOTCACHEPAGE on every call; lift it only for the
+		// public catalogue reads marked below (the cart and checkout keep it).
+		add_filter( 'litespeed_const_DONOTCACHEPAGE', array( __CLASS__, 'donotcachepage' ) );
 		// A REST error/early exit never reaches rest_post_dispatch: be safe by default.
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'default_nocache' ), 0, 3 );
 
@@ -69,6 +75,7 @@ class Dokan_App_Speed {
 			return $response;
 		}
 
+		self::$public = true;
 		$response->header( 'Cache-Control', 'public, max-age=60, s-maxage=' . self::TTL );
 		$response->header( 'X-Dokan-App-Cache', 'public' );
 
@@ -80,6 +87,10 @@ class Dokan_App_Speed {
 		do_action( 'litespeed_tag_add', self::TAG );
 
 		return $response;
+	}
+
+	public static function donotcachepage( $value ) {
+		return self::$public ? false : $value;
 	}
 
 	public static function default_nocache( $result, $server, $request ) {
