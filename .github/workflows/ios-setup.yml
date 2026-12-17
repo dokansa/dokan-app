@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "setup = app ID; metadata = store listing texts"
+        description: "setup | metadata | shots | review | status"
         default: "setup"
       brand:
         description: "store: dokan, tanin or pets"
@@ -23,4 +23,6 @@ jobs:
           B="${{ github.event.inputs.brand || 'dokan' }}"
           export IOS_BUNDLE_ID=$(python3 -c "import json;print(json.load(open('app/brands/brands.json'))['$B']['ios_bundle'])")
           export IOS_APP_NAME=$(python3 -c "import json;print({'dokan':'Dokan Saudi','tanin':'Alttanin','pets':'Pets SA'}['$B'])")
+          export BRAND="$B"
+          if [ "$B" != "dokan" ]; then export VNAME=1.0.0; fi
           python tool/asc.py ${{ github.event.inputs.task || 'setup' }}

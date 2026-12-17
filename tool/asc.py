@@ -99,6 +99,57 @@ SUPPORT = 'https://dokansa.com'
 PRIVACY = 'https://dokansa.com/?page_id=6337'
 
 
+# ---------------------------------------------------------------- sister stores (BRAND=tanin / pets)
+BRAND = os.environ.get('BRAND', 'dokan')
+_FEAT_AR = """• تصفح سريع: المنتجات تفتح على طول حتى لو النت ضعيف
+• المفضلة محفوظة في حسابك وترجع لها من أي جوال
+• «نبّهني»: إشعار أول ما يتوفر المنتج أو ينزل سعره
+• اطلب مرة ثانية بضغطة من طلباتك السابقة
+• دفع آمن داخل التطبيق: مدى، فيزا، ماستركارد، Apple Pay و STC Pay، أو الدفع عند الاستلام
+• تتبّع طلبك مع إشعار بكل تحديث
+• مساعد ذكي يقترح لك المنتج المناسب
+• عربي وإنجليزي"""
+_FEAT_EN = """• Fast browsing, even on a weak connection
+• Favorites saved to your account
+• "Notify me" when a product is back in stock or its price drops
+• Reorder past orders in one tap
+• Secure in-app payment: mada, Visa, Mastercard, Apple Pay and STC Pay, or cash on delivery
+• Order tracking with a notification at every step
+• Smart assistant that suggests the right product
+• Arabic and English"""
+BRANDS = {
+    'tanin': {
+        'support': 'https://alttanin.sa', 'privacy': 'https://alttanin.sa/privacy-policy/',
+        'contact': ('Alttanin', 'Store', '+966532210710'), 'otp': 'WhatsApp',
+        'meta': {
+            'ar-SA': {'name': 'متجر التنين', 'subtitle': 'أكل ومستلزمات القطط والكلاب',
+                      'promotionalText': 'أكل ورمل ومكافآت القطط والكلاب والطيور بأسعار واضحة. توصيل لكل مدن المملكة، والشحن مجاني للطلبات من 350 ريال.',
+                      'description': 'متجر التنين: كل اللي يحتاجه حيوانك الأليف في تطبيق واحد سريع وسهل.\n\nأكل قطط جاف ورطب، أكل كلاب ومكافآت وألعاب، أكل طيور وحبوب وفيتامينات، ورمل قطط ومنتجات العناية والنظافة من أشهر الماركات.\n\nليش تطبيق التنين؟\n' + _FEAT_AR + '\n\nالتوصيل لكل مناطق المملكة، والشحن مجاني للطلبات من 350 ريال. خدمة العملاء جاهزة على واتساب.',
+                      'keywords': 'قطط,كلاب,اكل قطط,رمل قطط,طيور,مستلزمات حيوانات,الرياض,التنين,اكل رطب'},
+            'en-US': {'name': 'Alttanin', 'subtitle': 'Cat & dog food and supplies',
+                      'promotionalText': 'Cat, dog and bird food, litter and treats at clear prices. Delivery across Saudi Arabia, free shipping on orders from 350 SAR.',
+                      'description': 'Alttanin: everything your pet needs in one fast, simple app.\n\nDry and wet cat food, dog food, treats and toys, bird food and vitamins, cat litter and care products from the brands you trust.\n\nWhy the Alttanin app?\n' + _FEAT_EN + '\n\nDelivery to every region of Saudi Arabia, free shipping on orders from 350 SAR. Customer service on WhatsApp.',
+                      'keywords': 'pet,cat,dog,cat food,dog food,litter,birds,pet shop,riyadh,saudi,alttanin'},
+        }},
+    'pets': {
+        'support': 'https://pets.sa', 'privacy': 'https://pets.sa/privacy-policy/',
+        'contact': ('Pets', 'SA', '+966581350091'), 'otp': 'SMS',
+        'meta': {
+            'ar-SA': {'name': 'بيتس Pets.sa', 'subtitle': 'مستلزمات القطط والكلاب والطيور',
+                      'promotionalText': 'كل احتياجات حيوانك الأليف في تطبيق خفيف وسريع، مع توصيل لكل مدن المملكة.',
+                      'description': 'بيتس Pets.sa: متجرك لكل احتياجات حيوانك الأليف، في تطبيق خفيف وسريع.\n\nأكل قطط جاف ورطب ومكافآت، أكل كلاب وألعاب وأطواق، أكل طيور وحبوب، ورمل قطط ومنتجات العناية والنظافة.\n\nمميزات التطبيق:\n' + _FEAT_AR + '\n\nالتوصيل لكل مناطق المملكة، وخدمة العملاء جاهزة على واتساب.',
+                      'keywords': 'قطط,كلاب,اكل قطط,رمل قطط,طيور,مستلزمات حيوانات,بيتس,pets,اكل رطب'},
+            'en-US': {'name': 'Pets.sa', 'subtitle': 'Cat, dog & bird supplies',
+                      'promotionalText': "Everything your pet needs in one light, fast app, with delivery across Saudi Arabia.",
+                      'description': 'Pets.sa: your store for everything your pet needs, in a light and fast app.\n\nDry and wet cat food and treats, dog food, toys and collars, bird food, cat litter and care products.\n\nApp features:\n' + _FEAT_EN + '\n\nDelivery to every region of Saudi Arabia, with customer service on WhatsApp.',
+                      'keywords': 'pet,cat,dog,cat food,dog food,litter,birds,pet shop,saudi,pets'},
+        }},
+}
+if BRAND in BRANDS:
+    _b = BRANDS[BRAND]
+    META, SUPPORT, PRIVACY = _b['meta'], _b['support'], _b['privacy']
+
+
 def ok(s, j, what):
     print(what, s, '' if s < 300 else json.dumps(j)[:500])
 
@@ -174,15 +225,32 @@ LOCATION is used only once, when the customer taps the button to fill in the del
 The app is in Arabic by default; English can be selected from the Account tab (Language)."""
 
 
+def review_notes():
+    if BRAND not in BRANDS:
+        return REVIEW_NOTES
+    b = BRANDS[BRAND]; name = b['meta']['en-US']['name']
+    return (f"{name} is the official app of our pet-supplies store in Saudi Arabia ({b['support'].split('//')[1]}). "
+            "Customers browse cat, dog and bird food and supplies, add them to the cart and order for home delivery inside Saudi Arabia.\n\n"
+            f"SIGN IN: customers sign in with their mobile number and a one-time code sent by {b['otp']}. For review, use the test number in the "
+            "Sign-In Information above (0500000001) and the 6-digit code given as the password. No message is sent to that number; the code is fixed.\n\n"
+            "Browsing, cart and checkout also work without signing in (guest checkout).\n\n"
+            "PAYMENTS: the app sells physical goods only. Card, Apple Pay and STC Pay payments are processed by the licensed payment gateway of our website. "
+            "You do not need to complete a payment to review the app; cash on delivery is also available.\n\n"
+            "ACCOUNT DELETION: Account tab > Delete account.\n\n"
+            "LOCATION is used only when the customer taps the button to fill in the delivery address. CAMERA / PHOTOS are used only for search-by-photo "
+            "and for attaching a photo to a complaint.\n\nThe app is in Arabic by default; English can be selected from the Account tab (Language).")
+
+
 def review():
     s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
     aid = apps['data'][0]['id']
     vid = current_version(aid)['id']
 
     # 1) App Review contact + sign-in info.
-    attrs = {'contactFirstName': 'Dokan', 'contactLastName': 'Saudi', 'contactPhone': '+966564986755',
+    cf, cl, cp = BRANDS[BRAND]['contact'] if BRAND in BRANDS else ('Dokan', 'Saudi', '+966564986755')
+    attrs = {'contactFirstName': cf, 'contactLastName': cl, 'contactPhone': cp,
              'contactEmail': 'info@alttanin.com', 'demoAccountRequired': True, 'demoAccountName': '0500000001',
-             'notes': REVIEW_NOTES}
+             'notes': review_notes()}
     if os.environ.get('REVIEW_CODE'):
         attrs['demoAccountPassword'] = os.environ['REVIEW_CODE']
     s, j = call('GET', f'/appStoreVersions/{vid}/appStoreReviewDetail')
@@ -309,7 +377,7 @@ def shots():
         s, j = call('GET', f'/appScreenshotSets/{sid}/appScreenshots')
         for old in j.get('data', []):
             call('DELETE', f'/appScreenshots/{old["id"]}')
-        for path in sorted(glob.glob(f'store/screenshots/{prefix}_*.png')):
+        for path in sorted(glob.glob((f'store/screenshots/{BRAND}/' if BRAND in BRANDS else 'store/screenshots/') + f'{prefix}_*.png')):
             data = open(path, 'rb').read()
             name = os.path.basename(path)
             s, j = call('POST', '/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': name, 'fileSize': len(data)},
