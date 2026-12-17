@@ -22,5 +22,5 @@ jobs:
         run: |
           B="${{ github.event.inputs.brand || 'dokan' }}"
           export IOS_BUNDLE_ID=$(python3 -c "import json;print(json.load(open('app/brands/brands.json'))['$B']['ios_bundle'])")
-          export IOS_APP_NAME=$(python3 -c "import json;print({'dokan':'Dokan Saudi','tanin':'Alttanin','pets':'Pets.sa'}['$B'])")
+          export IOS_APP_NAME=$(python3 -c "import json;print({'dokan':'Dokan Saudi','tanin':'Alttanin','pets':'Pets SA'}['$B'])")
           python tool/asc.py ${{ github.event.inputs.task || 'setup' }}
