@@ -389,7 +389,14 @@ class Dokan_App_OTP {
 	 */
 	/** WhatsApp Cloud API keys entered in the app settings. */
 	private static function own_whatsapp() {
-		return '' !== trim( (string) Dokan_App_Helpers::setting( 'wa_phone_number_id' ) ) && '' !== trim( (string) Dokan_App_Helpers::setting( 'wa_access_token' ) ) && '' !== trim( (string) Dokan_App_Helpers::setting( 'wa_template_name' ) );
+		if ( '' === trim( (string) Dokan_App_Helpers::setting( 'wa_template_name' ) ) ) {
+			return false;
+		}
+		if ( '' !== trim( (string) Dokan_App_Helpers::setting( 'wa_phone_number_id' ) ) && '' !== trim( (string) Dokan_App_Helpers::setting( 'wa_access_token' ) ) ) {
+			return true;
+		}
+		list( $pnid, $token ) = self::wa_from_support_desk();
+		return '' !== $pnid && '' !== $token;
 	}
 
 	/** The store's own WhatsApp login-code sender (theme: ds_wa_send_otp), used as is. */
@@ -500,10 +507,42 @@ class Dokan_App_OTP {
 	 * @param string $code  Code.
 	 * @return true|WP_Error
 	 */
+	/**
+	 * The store's WhatsApp number as connected in its support desk (Chatwoot inbox used by the
+	 * store's own WhatsApp bot): [ phone_number_id, access token ], read server-to-server and
+	 * kept for a day. Empty when there is no such bot.
+	 */
+	public static function wa_from_support_desk() {
+		$cached = get_transient( 'dokan_app_wa_desk2' );
+		if ( is_array( $cached ) && 3 === count( $cached ) ) {
+			return $cached;
+		}
+		if ( ! function_exists( 'twb_cod_cw' ) || ! class_exists( 'Tanin_WA_Bot' ) || ! is_callable( array( 'Tanin_WA_Bot', 'settings' ) ) ) {
+			return array( '', '', '' );
+		}
+		$s     = (array) Tanin_WA_Bot::settings();
+		$inbox = isset( $s['cw_inbox'] ) ? absint( $s['cw_inbox'] ) : 0;
+		if ( ! $inbox ) {
+			return array( '', '', '' );
+		}
+		$r  = twb_cod_cw( 'GET', '/inboxes/' . $inbox );
+		$pc = ( is_array( $r ) && isset( $r['body']['provider_config'] ) ) ? (array) $r['body']['provider_config'] : array();
+		$out = array( trim( (string) ( $pc['phone_number_id'] ?? '' ) ), trim( (string) ( $pc['api_key'] ?? '' ) ), trim( (string) ( $pc['business_account_id'] ?? '' ) ) );
+		if ( '' !== $out[0] && '' !== $out[1] ) {
+			set_transient( 'dokan_app_wa_desk2', $out, DAY_IN_SECONDS );
+		} else {
+			Dokan_App_Helpers::log( 'WhatsApp OTP: support desk inbox has no phone id / key visible to the bot token' );
+		}
+		return $out;
+	}
+
 	private static function send_whatsapp( $phone, $code ) {
 		$pnid  = trim( (string) Dokan_App_Helpers::setting( 'wa_phone_number_id' ) );
 		$token = trim( (string) Dokan_App_Helpers::setting( 'wa_access_token' ) );
 		$tpl   = trim( (string) Dokan_App_Helpers::setting( 'wa_template_name' ) );
+		if ( ( '' === $pnid || '' === $token ) && '' !== $tpl ) {
+			list( $pnid, $token ) = self::wa_from_support_desk();
+		}
 		$lang  = trim( (string) Dokan_App_Helpers::setting( 'wa_language' ) );
 		// English template language when the app is in English and an English template is set.
 		$lang_en = trim( (string) Dokan_App_Helpers::setting( 'wa_language_en' ) );

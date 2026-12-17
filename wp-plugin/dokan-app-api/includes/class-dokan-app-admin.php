@@ -21,6 +21,7 @@ class Dokan_App_Admin {
 		add_action( 'admin_post_dokan_app_save_settings', array( __CLASS__, 'save_settings' ) );
 		add_action( 'admin_post_dokan_app_broadcast', array( __CLASS__, 'broadcast' ) );
 		add_action( 'admin_post_dokan_app_test_push', array( __CLASS__, 'test_push' ) );
+		add_action( 'admin_post_dokan_app_wa_template', array( __CLASS__, 'wa_template' ) );
 		add_action( 'admin_post_dokan_app_clear_search_log', array( __CLASS__, 'clear_search_log' ) );
 		add_action( 'admin_post_dokan_app_rebuild_search', array( __CLASS__, 'rebuild_search' ) );
 		add_action( 'admin_post_dokan_app_test_claude', array( __CLASS__, 'test_claude' ) );
@@ -240,7 +241,11 @@ class Dokan_App_Admin {
 					<tr>
 						<th scope="row"><label for="wa_tpl">اسم القالب (Authentication)</label></th>
 						<td><input id="wa_tpl" class="regular-text" dir="ltr" name="s[wa_template_name]" value="<?php echo esc_attr( $s['wa_template_name'] ); ?>">
-						<p class="description">قالب من فئة Authentication يحتوي على متغير الرمز وزر نسخ الرمز.</p></td>
+						<p class="description">قالب من فئة Authentication يحتوي على متغير الرمز وزر نسخ الرمز.</p>
+						<?php if ( class_exists( 'Tanin_WA_Bot' ) ) : ?>
+							<p><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=dokan_app_wa_template' ), 'dokan_app_wa_template' ) ); ?>">إنشاء قالب رمز الدخول على رقم واتساب المتجر</a>
+							<?php $st = get_option( 'dokan_app_wa_tpl_status' ); if ( $st ) : ?><span class="description"> الحالة: <code dir="ltr"><?php echo esc_html( $st ); ?></code></span><?php endif; ?></p>
+						<?php endif; ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="wa_lang">رمز اللغة</label></th>
@@ -780,6 +785,67 @@ class Dokan_App_Admin {
 	/**
 	 * Test push to one customer by phone.
 	 */
+	/**
+	 * Create (or check) the WhatsApp «login code» template on the store's own number, read from its
+	 * support desk, and use it for app login codes once Meta approves it.
+	 */
+	public static function wa_template() {
+		if ( ! current_user_can( 'manage_woocommerce' ) || ! check_admin_referer( 'dokan_app_wa_template' ) ) {
+			wp_die( 'غير مسموح' );
+		}
+		list( $pnid, $token, $waba ) = Dokan_App_OTP::wa_from_support_desk();
+		$name = sanitize_key( str_replace( array( '.', '-' ), '_', Dokan_App_Helpers::store_host() ) ) . '_login_code';
+		$msg  = '';
+		if ( '' === $token || '' === $waba ) {
+			$msg = 'no-desk-credentials';
+		} else {
+			$api = 'https://graph.facebook.com/v21.0/' . rawurlencode( $waba ) . '/message_templates';
+			$h   = array( 'Authorization' => 'Bearer ' . $token, 'Content-Type' => 'application/json' );
+			$res = wp_remote_post(
+				$api,
+				array(
+					'timeout' => 15,
+					'headers' => $h,
+					'body'    => wp_json_encode(
+						array(
+							'name'       => $name,
+							'language'   => 'ar',
+							'category'   => 'AUTHENTICATION',
+							'components' => array(
+								array( 'type' => 'BODY', 'add_security_recommendation' => true ),
+								array( 'type' => 'FOOTER', 'code_expiration_minutes' => 10 ),
+								array( 'type' => 'BUTTONS', 'buttons' => array( array( 'type' => 'OTP', 'otp_type' => 'COPY_CODE', 'text' => 'نسخ الرمز' ) ) ),
+							),
+						)
+					),
+				)
+			);
+			$code = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
+			$body = is_wp_error( $res ) ? array() : (array) json_decode( wp_remote_retrieve_body( $res ), true );
+			// Created now, or it already exists: read its current status.
+			$chk  = wp_remote_get( $api . '?name=' . rawurlencode( $name ), array( 'timeout' => 15, 'headers' => $h ) );
+			$list = is_wp_error( $chk ) ? array() : (array) json_decode( wp_remote_retrieve_body( $chk ), true );
+			$st   = '';
+			foreach ( (array) ( $list['data'] ?? array() ) as $t ) {
+				if ( isset( $t['name'] ) && $name === $t['name'] ) {
+					$st = (string) ( $t['status'] ?? '' );
+				}
+			}
+			if ( '' !== $st ) {
+				$all                     = (array) get_option( Dokan_App_Helpers::OPT_SETTINGS, array() );
+				$all['wa_template_name'] = $name;
+				$all['wa_language']      = 'ar';
+				update_option( Dokan_App_Helpers::OPT_SETTINGS, $all );
+				$msg = $name . ': ' . $st;
+			} else {
+				$msg = 'HTTP ' . $code . ' ' . substr( (string) ( $body['error']['error_user_msg'] ?? $body['error']['message'] ?? '' ), 0, 160 );
+			}
+		}
+		update_option( 'dokan_app_wa_tpl_status', $msg, false );
+		wp_safe_redirect( admin_url( 'admin.php?page=' . self::SLUG . '&tab=settings' ) );
+		exit;
+	}
+
 	public static function test_push() {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_die( esc_html__( 'ليس لديك صلاحية.', 'dokan-app' ), '', array( 'response' => 403 ) );
