@@ -19,6 +19,7 @@ import 'screens/product_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/support_screen.dart';
 import 'screens/complaints_screens.dart';
+import 'screens/favorites_screen.dart';
 import 'screens/visual_search_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'state/providers.dart';
@@ -92,6 +93,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           query: const ProductQuery(onSale: true, orderBy: 'discount'),
           header: const OffersHeader(),
         ),
+      ),
+      GoRoute(
+        path: '/favorites',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, s) => const FavoritesScreen(),
       ),
       GoRoute(
         path: '/best-sellers',

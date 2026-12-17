@@ -10,6 +10,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/pay_logos.dart';
 import '../widgets/shop_ui.dart';
+import '../state/wishlist.dart';
+import '../widgets/favorite_button.dart';
 
 class ProductScreen extends ConsumerWidget {
   const ProductScreen({super.key, required this.id});
@@ -341,7 +343,8 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                       const SizedBox(height: 10),
                       Text(context.tr('نفد من المخزون حالياً', 'Out of stock right now'),
                           style: const TextStyle(color: kSale, fontWeight: FontWeight.w700)),
-                    ],
+                    ] else
+                      _PriceAlert(productId: p.id, onTap: () => _toggleAlert(price: true)),
                   ],
                 ),
               ),
@@ -392,6 +395,8 @@ class _ProductViewState extends ConsumerState<_ProductView> {
               children: [
                 RoundIconButton(icon: Icons.arrow_back_rounded, label: context.tr('رجوع', 'Back'), floating: true),
                 const Spacer(),
+                FavoriteButton(p.id, size: 46, floating: true),
+                const SizedBox(width: 8),
                 _CartButton(onTap: () => context.go('/cart')),
               ],
             ),
@@ -400,6 +405,32 @@ class _ProductViewState extends ConsumerState<_ProductView> {
         ],
       ),
     );
+  }
+
+  /// «نبّهني»: back in stock (price: false) or price drop (price: true). Needs an account.
+  Future<void> _toggleAlert({required bool price}) async {
+    if (ref.read(sessionProvider) == null) {
+      showMessage(context, context.tr('سجّل دخولك عشان نقدر ننبّهك', 'Sign in so we can notify you'));
+      context.push('/login');
+      return;
+    }
+    setState(() => _adding = true);
+    try {
+      final on = await ref.read(alertsProvider.notifier).toggle(p.id, price: price);
+      if (!mounted) return;
+      showMessage(
+        context,
+        on
+            ? (price
+                ? context.tr('تمام! بنرسل لك إشعار إذا نزل سعره', "Done! We'll notify you if the price drops")
+                : context.tr('تمام! بنرسل لك إشعار أول ما يتوفر', "Done! We'll notify you as soon as it's back"))
+            : context.tr('ألغينا التنبيه', 'Alert cancelled'),
+      );
+    } catch (e) {
+      if (mounted) showMessage(context, e, error: true);
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
   }
 
   Widget _bottomBar() {
@@ -429,12 +460,16 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                 minimumSize: const Size.fromHeight(50),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
               ),
-              onPressed: _adding || !shown.inStock ? null : (_added ? () => context.go('/cart') : _add),
+              onPressed: _adding
+                  ? null
+                  : (!shown.inStock ? () => _toggleAlert(price: false) : (_added ? () => context.go('/cart') : _add)),
               child: _adding
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                   : Text(
                       !shown.inStock
-                          ? context.tr('نفد من المخزون', 'Out of stock')
+                          ? (ref.watch(alertsProvider)[p.id]?.$1 == true
+                              ? context.tr('بننبّهك لما يتوفر ✓', "We'll tell you ✓")
+                              : context.tr('نبّهني لما يتوفر 🔔', 'Notify me when back 🔔'))
                           : (_added ? context.tr('روح للسلة', 'Go to cart') : context.tr('أضف للسلة', 'Add to cart')),
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                     ),
@@ -626,6 +661,36 @@ class _Similar extends ConsumerWidget {
             itemBuilder: (_, i) => ProductCard(list[i], index: i, width: null, key: ValueKey('sim-${list[i].id}')),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// «نبّهني إذا نزل السعر» under the price.
+class _PriceAlert extends ConsumerWidget {
+  const _PriceAlert({required this.productId, required this.onTap});
+  final int productId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final on = ref.watch(alertsProvider)[productId]?.$2 == true;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: on ? C.brand : C.muted,
+          padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
+          minimumSize: const Size(44, 44),
+          alignment: AlignmentDirectional.centerStart,
+        ),
+        icon: Icon(on ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 20),
+        label: Text(
+          on ? context.tr('بننبّهك إذا نزل السعر ✓', "We'll tell you if the price drops ✓") : context.tr('نبّهني إذا نزل السعر', 'Tell me if the price drops'),
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }

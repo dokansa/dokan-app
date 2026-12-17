@@ -1,4 +1,6 @@
-import 'dart:io' show Platform;
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -119,19 +121,55 @@ class ApiClient {
   }
 
   Future<dynamic> get(String url, {Map<String, dynamic>? query}) async {
+    final (data, _) = await _cachedGet(url, query, paged: false);
+    return data;
+  }
+
+  /// Catalogue reads: memory (3 min) → at app start, what the phone saved last time (shown at
+  /// once, refreshed quietly) → network → on a failed network, whatever was saved.
+  Future<(dynamic, int)> _cachedGet(String url, Map<String, dynamic>? query, {required bool paged}) async {
     final key = _cacheKey(url, query);
     final hit = key == null ? null : _cache[key];
-    if (hit != null && hit.fresh) return hit.data;
+    if (hit != null && hit.fresh) return (hit.data, hit.pages);
+    if (key != null && hit == null && _startup) {
+      final disk = await _disk.read(key);
+      if (disk != null) {
+        _cache[key] = _Cached(disk.$1, disk.$2, DateTime.now().add(const Duration(seconds: 20)));
+        unawaited(_fetch(url, query, key).catchError((_) => (null, 1)));
+        return disk;
+      }
+    }
     try {
-      final data = await _send(() => dio.get(url, queryParameters: query));
-      if (key != null) _remember(key, data, 1);
-      return data;
+      return await _fetch(url, query, key);
     } on ApiError {
       // No connection or a hiccup: show what we had rather than an error.
-      if (hit != null) return hit.data;
+      if (hit != null) return (hit.data, hit.pages);
+      if (key != null) {
+        final disk = await _disk.read(key);
+        if (disk != null) return disk;
+      }
       rethrow;
     }
   }
+
+  Future<(dynamic, int)> _fetch(String url, Map<String, dynamic>? query, String? key) async {
+    late Response res;
+    final data = await _send(() async {
+      res = await dio.get(url, queryParameters: query);
+      return res;
+    });
+    final pages = int.tryParse(res.headers.value('x-wp-totalpages') ?? '') ?? 1;
+    if (key != null) {
+      _remember(key, data, pages);
+      unawaited(_disk.write(key, data, pages));
+    }
+    return (data, pages);
+  }
+
+  /// The first moments after launch, when saved catalogue data is shown straight away.
+  final _born = DateTime.now();
+  bool get _startup => DateTime.now().difference(_born) < const Duration(seconds: 45);
+  final _disk = _DiskCache();
 
   // ---- Short in-memory cache of public catalogue reads (product lists, categories, config) ----
   // Going back to a page, or opening one seen a moment ago, is instant; prices and stock are
@@ -152,7 +190,10 @@ class ApiClient {
   }
 
   /// Forget cached catalogue reads (e.g. after an order changes stock).
-  void clearCatalogCache() => _cache.clear();
+  void clearCatalogCache() {
+    _cache.clear();
+    unawaited(_disk.clear());
+  }
 
   Future<dynamic> post(String url, {Object? body, Map<String, String>? headers, Duration? timeout}) => _send(() => dio.post(
         url,
@@ -167,24 +208,8 @@ class ApiClient {
       _send(() => dio.delete(url, data: body));
 
   /// GET that also returns the X-WP-TotalPages header (for paging product lists).
-  Future<(dynamic, int)> getPaged(String url, {Map<String, dynamic>? query}) async {
-    final key = _cacheKey(url, query);
-    final hit = key == null ? null : _cache[key];
-    if (hit != null && hit.fresh) return (hit.data, hit.pages);
-    late Response res;
-    try {
-      final data = await _send(() async {
-        res = await dio.get(url, queryParameters: query);
-        return res;
-      });
-      final pages = int.tryParse(res.headers.value('x-wp-totalpages') ?? '') ?? 1;
-      if (key != null) _remember(key, data, pages);
-      return (data, pages);
-    } on ApiError {
-      if (hit != null) return (hit.data, hit.pages);
-      rethrow;
-    }
-  }
+  Future<(dynamic, int)> getPaged(String url, {Map<String, dynamic>? query}) =>
+      _cachedGet(url, query, paged: true);
 
   /// Called when the store rejects the saved login (expired, or signed out on another phone),
   /// so the app shows the customer as signed out instead of quietly continuing as a guest.
@@ -232,4 +257,71 @@ class _Cached {
   final int pages;
   final DateTime until;
   bool get fresh => DateTime.now().isBefore(until);
+}
+
+/// Catalogue responses saved on the phone (the app's cache folder; no extra plugins), so the
+/// app opens on the last products it showed. Kept for a day, at most ~60 files.
+class _DiskCache {
+  static const _maxAge = Duration(hours: 24);
+  static const _maxFiles = 60;
+  Directory? _dir;
+
+  Future<Directory?> _folder() async {
+    if (_dir != null) return _dir;
+    try {
+      final d = Directory('${Directory.systemTemp.path}/catalog_cache_v1');
+      if (!await d.exists()) await d.create(recursive: true);
+      return _dir = d;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Stable name for a key (FNV-1a, 64-bit).
+  String _name(String key) {
+    var h = 0xcbf29ce484222325;
+    for (final c in utf8.encode(key)) {
+      h ^= c;
+      h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF;
+    }
+    return '${h.toUnsigned(64).toRadixString(16)}.json';
+  }
+
+  Future<(dynamic, int)?> read(String key) async {
+    try {
+      final d = await _folder();
+      if (d == null) return null;
+      final f = File('${d.path}/${_name(key)}');
+      if (!await f.exists()) return null;
+      if (DateTime.now().difference(await f.lastModified()) > _maxAge) return null;
+      final m = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      if (m['k'] != key) return null;
+      return (m['d'], (m['p'] as num?)?.toInt() ?? 1);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> write(String key, dynamic data, int pages) async {
+    try {
+      final d = await _folder();
+      if (d == null) return;
+      await File('${d.path}/${_name(key)}').writeAsString(jsonEncode({'k': key, 'p': pages, 'd': data}));
+      final files = d.listSync().whereType<File>().toList();
+      if (files.length > _maxFiles) {
+        files.sort((a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()));
+        for (final f in files.take(files.length - _maxFiles)) {
+          f.deleteSync();
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> clear() async {
+    try {
+      final d = await _folder();
+      if (d != null && await d.exists()) await d.delete(recursive: true);
+      _dir = null;
+    } catch (_) {}
+  }
 }

@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import 'shop_ui.dart';
+import 'favorite_button.dart';
 
 void showMessage(BuildContext context, Object message, {bool error = false}) {
   ScaffoldMessenger.of(context)
@@ -181,6 +182,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
       children: [
         ColoredBox(color: C.photo, child: NetImage(p.image, tint: C.photo, radius: 0, padding: 10)),
         if (pct > 0) PositionedDirectional(top: 0, start: 0, child: DiscountTag(pct)),
+        PositionedDirectional(top: 0, end: 0, child: FavoriteButton(p.id, size: 30)),
         if (p.lowStock > 0)
           PositionedDirectional(
             bottom: 0,

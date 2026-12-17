@@ -150,6 +150,32 @@ class AppApi {
     return PageContent(cleanText(d['title']), d['content_html']?.toString() ?? '');
   }
 
+  // ---- Favourites and «نبّهني» alerts (kept on the customer's account) ----
+  Future<List<int>> favorites() async => _ids(_m(await _c.get('$_b/favorites'))['ids']);
+
+  Future<List<int>> setFavorites({List<int> add = const [], List<int> remove = const [], List<int>? merge}) async =>
+      _ids(_m(await _c.post('$_b/favorites', body: {
+        'add': add,
+        'remove': remove,
+        if (merge != null) 'ids': merge,
+      }))['ids']);
+
+  /// product id → (stock alert, price alert).
+  Future<Map<int, (bool, bool)>> alerts() async {
+    final list = (_m(await _c.get('$_b/alerts'))['alerts'] as List?) ?? const [];
+    return {
+      for (final a in list.whereType<Map>())
+        (a['product_id'] as num?)?.toInt() ?? 0: (a['stock'] == true, a['price'] == true),
+    }..remove(0);
+  }
+
+  Future<(bool, bool)> setAlert(int productId, {required bool price, required bool on}) async {
+    final d = _m(await _c.post('$_b/alerts', body: {'product_id': productId, 'type': price ? 'price' : 'stock', 'on': on}));
+    return (d['stock'] == true, d['price'] == true);
+  }
+
+  List<int> _ids(dynamic v) => [for (final x in (v as List? ?? const [])) if (x is num && x > 0) x.toInt()];
+
   Future<List<int>> recommendations({String? petId}) async {
     final d = await _c.get('$_b/recommendations', query: {if (petId != null) 'pet_id': petId});
     return [for (final i in (d as List)) int.tryParse('$i') ?? 0].where((i) => i > 0).toList();

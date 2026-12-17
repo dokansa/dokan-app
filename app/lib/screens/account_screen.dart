@@ -202,6 +202,11 @@ class AccountScreen extends ConsumerWidget {
               },
             ),
           _Tile(
+            icon: Icons.favorite_border_rounded,
+            title: context.tr('المفضلة', 'Favourites'),
+            onTap: () => context.push('/favorites'),
+          ),
+          _Tile(
             icon: Icons.auto_awesome_rounded,
             title: context.tr('مساعد ${Brand.shortAr}', '${Brand.shortEn} assistant'),
             onTap: () => context.push('/assistant'),
