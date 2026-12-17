@@ -209,7 +209,12 @@ class Dokan_App_Wishlist {
 				$title = 'رجع المنتج اللي تنتظره 🎉';
 				$body  = $name . ' متوفر الحين — اطلبه قبل ما يخلص.';
 			}
-			Dokan_App_Push::send_to_user( $uid, $title, $body, array( 'type' => 'reminder', 'product_id' => (string) $pid ) );
+			// One notification per customer per product per day, even if stock and price both change.
+			$key = 'dokan_app_alerted_' . $uid . '_' . $pid;
+			if ( ! get_transient( $key ) ) {
+				set_transient( $key, 1, DAY_IN_SECONDS );
+				Dokan_App_Push::send_to_user( $uid, $title, $body, array( 'type' => 'reminder', 'product_id' => (string) $pid ) );
+			}
 			unset( $all[ $pid ][ $type ] );
 			if ( empty( $all[ $pid ] ) ) {
 				unset( $all[ $pid ] );

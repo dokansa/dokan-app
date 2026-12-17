@@ -13,6 +13,7 @@ class Dokan_App_Reminders {
 
 	const HOOK      = 'dokan_app_daily_reminders';
 	const ITEM_META = '_dokan_app_reminded';
+	const USER_META = 'dokan_app_reminded_products'; // [ product_id => order_id it was reminded for ].
 
 	/**
 	 * Hooks.
@@ -99,6 +100,13 @@ class Dokan_App_Reminders {
 			$pets[ $p['id'] ] = $p;
 		}
 		$items = Dokan_App_Orders::stock_internal( $user_id, null );
+		$done  = get_user_meta( $user_id, self::USER_META, true );
+		$done  = is_array( $done ) ? $done : array();
+		$sent  = false;
+		// Most urgent first, so the single reminder of the day is about what runs out soonest.
+		usort( $items, function ( $a, $b ) {
+			return $a['days_left'] <=> $b['days_left'];
+		} );
 		foreach ( $items as $s ) {
 			if ( $s['days_left'] > Dokan_App_Orders::REMIND_DAYS ) {
 				continue;
@@ -134,8 +142,21 @@ class Dokan_App_Reminders {
 			if ( $item ) {
 				continue;
 			}
+			// One reminder per product per customer: skip if we already reminded them about this
+			// product for this purchase or a later one (only a new order of it starts a new cycle).
+			$pid = (int) $s['product_id'];
+			if ( isset( $done[ $pid ] ) && (int) $done[ $pid ] >= (int) $s['_order_id'] ) {
+				wc_update_order_item_meta( $s['_item_id'], self::ITEM_META, time() );
+				continue;
+			}
+			if ( $sent ) {
+				// Never more than one notification a day: the rest wait for tomorrow's run.
+				continue;
+			}
 			// Mark first so a failure can't cause repeated pushes.
 			wc_update_order_item_meta( $s['_item_id'], self::ITEM_META, time() );
+			$done[ $pid ] = (int) $s['_order_id'];
+			$sent         = true;
 
 			if ( 'en' === Dokan_App_Helpers::user_lang( $user_id ) ) {
 				$title = 'Running low? 🐾';
@@ -167,5 +188,6 @@ class Dokan_App_Reminders {
 			);
 			Dokan_App_Push::send_to_user( $user_id, $title, $body, apply_filters( 'dokan_app_reminder_data', $data, $s, $user_id ) );
 		}
+		update_user_meta( $user_id, self::USER_META, $done );
 	}
 }
