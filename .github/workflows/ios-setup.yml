@@ -5,6 +5,9 @@ on:
       task:
         description: "setup = app ID; metadata = store listing texts"
         default: "setup"
+      brand:
+        description: "store: dokan, tanin or pets"
+        default: "dokan"
 jobs:
   setup:
     runs-on: ubuntu-latest
@@ -16,4 +19,8 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python tool/asc.py ${{ github.event.inputs.task || 'setup' }}
+        run: |
+          B="${{ github.event.inputs.brand || 'dokan' }}"
+          export IOS_BUNDLE_ID=$(python3 -c "import json;print(json.load(open('app/brands/brands.json'))['$B']['ios_bundle'])")
+          export IOS_APP_NAME=$(python3 -c "import json;print({'dokan':'Dokan Saudi','tanin':'Alttanin','pets':'Pets.sa'}['$B'])")
+          python tool/asc.py ${{ github.event.inputs.task || 'setup' }}

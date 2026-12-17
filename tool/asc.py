@@ -34,7 +34,7 @@ def setup():
     data = [b for b in j.get('data', []) if b['attributes']['identifier'] == BUNDLE]
     if not data:
         s, j = call('POST', '/bundleIds', {'data': {'type': 'bundleIds', 'attributes': {
-            'identifier': BUNDLE, 'name': 'Dokan Saudi', 'platform': 'IOS'}}})
+            'identifier': BUNDLE, 'name': os.environ.get('IOS_APP_NAME', 'Dokan Saudi'), 'platform': 'IOS'}}})
         print('create bundleId:', s)
         if s >= 300:
             print(json.dumps(j)[:800]); sys.exit(1)
