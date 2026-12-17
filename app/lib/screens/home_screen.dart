@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -287,15 +288,17 @@ class _Wall extends StatelessWidget {
     if (products.isEmpty) return const SizedBox.shrink();
     final w = MediaQuery.sizeOf(context).width;
     final cols = w >= 600 ? 3 : 2;
-    final cell = (w - 4.0 * (cols + 1)) / cols;
+    // Dokan: tight staggered wall. Alttanin / Pets.sa: an even grid with room between the cards.
+    const gap = kDokan ? 4.0 : 10.0;
+    final cell = (w - gap * (cols + 1)) / cols;
     final columns = List.generate(cols, (_) => <Widget>[]);
     for (var i = 0; i < products.length; i++) {
       final c = i % cols;
       final row = i ~/ cols;
       // Every third photo in a column is taller, so the two columns drift like a real wall.
-      final tall = (row + c) % 3 == 0;
+      final tall = kDokan && (row + c) % 3 == 0;
       columns[c].add(Padding(
-        padding: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.only(bottom: gap),
         child: ProductCard(products[i],
             index: i, width: null, imageHeight: tall ? cell * 1.22 : cell, key: ValueKey('fy-${products[i].id}')),
       ));
@@ -303,12 +306,12 @@ class _Wall extends StatelessWidget {
     return ColoredBox(
       color: C.ground,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+        padding: const EdgeInsets.fromLTRB(gap, gap, gap, 0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var c = 0; c < cols; c++) ...[
-              if (c > 0) const SizedBox(width: 4),
+              if (c > 0) const SizedBox(width: gap),
               Expanded(child: Column(children: columns[c])),
             ],
           ],
@@ -343,22 +346,31 @@ class _HomeHeader extends StatelessWidget {
       pinned: true,
       floating: true,
       automaticallyImplyLeading: false,
-      backgroundColor: C.surface,
+      backgroundColor: kPets ? C.primary : C.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       toolbarHeight: 50,
       titleSpacing: 14,
-      centerTitle: false,
+      centerTitle: kTanin,
+      systemOverlayStyle: kPets ? SystemUiOverlayStyle.light : null,
+      shape: kPets ? const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(bottom: Radius.circular(26))) : null,
       title: Semantics(
         label: context.tr(Brand.nameAr, Brand.nameEn),
-        child: Image.asset('assets/brand/wordmark-2026.png', height: 34, filterQuality: FilterQuality.high),
+        child: kPets
+            ? Row(mainAxisSize: MainAxisSize.min, children: [
+                ClipOval(child: Image.asset('assets/brand/logo_circle.png', height: 34, filterQuality: FilterQuality.high)),
+                const SizedBox(width: 8),
+                Text(context.tr('أهلاً بك في بيتس', 'Welcome to Pets'),
+                    style: display(17, weight: FontWeight.w700, color: Colors.white)),
+              ])
+            : Image.asset('assets/brand/wordmark-2026.png', height: kTanin ? 38 : 34, filterQuality: FilterQuality.high),
       ),
       actions: [
         IconButton(
           tooltip: context.tr('مساعد ${Brand.shortAr}', '${Brand.shortEn} assistant'),
           onPressed: () => context.push('/assistant'),
-          icon: const Icon(Icons.auto_awesome_outlined, color: C.ink),
+          icon: Icon(Icons.auto_awesome_outlined, color: kPets ? Colors.white : C.ink),
         ),
         IconButton(
           tooltip: context.tr('كلمنا واتساب', 'WhatsApp us'),
@@ -374,7 +386,7 @@ class _HomeHeader extends StatelessWidget {
             );
             if (!ok && context.mounted) context.push('/support');
           },
-          icon: const Icon(Icons.support_agent_outlined, color: C.ink),
+          icon: Icon(Icons.support_agent_outlined, color: kPets ? Colors.white : C.ink),
         ),
         const SizedBox(width: 4),
       ],
@@ -386,10 +398,10 @@ class _HomeHeader extends StatelessWidget {
             if (hasTabs)
               Container(
                 height: 44,
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))),
+                decoration: kDokan ? const BoxDecoration(border: Border(bottom: BorderSide(color: C.line))) : null,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: EdgeInsets.symmetric(horizontal: kDokan ? 6 : 12, vertical: kDokan ? 0 : 5),
                   children: [
                     _Tab(label: context.tr('الكل', 'All'), on: selected == null, onTap: () => onTab(null)),
                     for (final e in entries)
@@ -412,6 +424,32 @@ class _Tab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kDokan) {
+      // Alttanin: green pills on cream. Pets.sa: white pills on the blue header.
+      final bg = kPets ? (on ? Colors.white : const Color(0x26FFFFFF)) : (on ? C.primary : C.ground);
+      final fg = kPets ? (on ? C.primary : Colors.white) : (on ? Colors.white : C.ink);
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: Semantics(
+          selected: on,
+          button: true,
+          child: Material(
+            color: bg,
+            shape: StadiumBorder(side: kTanin && !on ? const BorderSide(color: C.line) : BorderSide.none),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Center(
+                  child: Text(label, style: TextStyle(fontSize: 14, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: fg)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       selected: on,
       button: true,
@@ -436,9 +474,16 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = kDokan ? 21.0 : (kTanin ? 14.0 : 16.0);
     return Container(
-      height: 42,
-      decoration: BoxDecoration(border: Border.all(color: C.ink, width: 1.6), borderRadius: BorderRadius.circular(21)),
+      height: kDokan ? 42 : 46,
+      decoration: kDokan
+          ? BoxDecoration(border: Border.all(color: C.ink, width: 1.6), borderRadius: BorderRadius.circular(21))
+          : BoxDecoration(
+              color: kTanin ? C.ground : Colors.white,
+              borderRadius: BorderRadius.circular(radius),
+              border: kTanin ? Border.all(color: C.line) : null,
+            ),
       child: Row(
         children: [
           Expanded(
@@ -447,7 +492,7 @@ class _SearchBar extends StatelessWidget {
               label: context.tr('ابحث في المتجر', 'Search the store'),
               excludeSemantics: true,
               child: InkWell(
-                borderRadius: BorderRadius.circular(21),
+                borderRadius: BorderRadius.circular(radius),
                 onTap: () => context.push('/search'),
                 child: Row(
                   children: [
@@ -465,29 +510,43 @@ class _SearchBar extends StatelessWidget {
           ),
           IconButton(
             tooltip: context.tr('البحث بالصورة', 'Search by photo'),
-            icon: const Icon(Icons.photo_camera_outlined, color: C.ink, size: 22),
+            icon: Icon(Icons.photo_camera_outlined, color: kDokan ? C.ink : C.primary, size: 22),
             onPressed: () => context.push('/search-photo'),
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 4),
-            child: Material(
-              color: C.ink,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => context.push('/search'),
-                child: SizedBox(
-                  height: 32,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Center(
-                      child: Text(context.tr('بحث', 'Search'),
-                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+            child: kDokan
+                ? Material(
+                    color: C.ink,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => context.push('/search'),
+                      child: SizedBox(
+                        height: 32,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Center(
+                            child: Text(context.tr('بحث', 'Search'),
+                                style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : Material(
+                    color: kTanin ? C.primary : C.accent,
+                    shape: kTanin ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)) : const CircleBorder(),
+                    child: InkWell(
+                      customBorder: kTanin ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)) : const CircleBorder(),
+                      onTap: () => context.push('/search'),
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Icon(Icons.search_rounded, color: Colors.white, size: 22, semanticLabel: context.tr('بحث', 'Search')),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -514,9 +573,11 @@ class _InfoStrip extends StatelessWidget {
             ],
           ),
         );
+    if (kPets) return const SizedBox(height: 6);
     return Container(
-      color: C.brandWash,
-      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+      decoration: BoxDecoration(color: C.brandWash, borderRadius: kTanin ? BorderRadius.circular(12) : null),
+      margin: kTanin ? const EdgeInsets.fromLTRB(14, 10, 14, 0) : null,
+      padding: const EdgeInsets.symmetric(vertical: kTanin ? 9 : 7, horizontal: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -562,8 +623,16 @@ class _CategoryRow extends StatelessWidget {
                       width: 62,
                       height: 62,
                       clipBehavior: Clip.antiAlias,
-                      decoration: const BoxDecoration(color: C.photo, shape: BoxShape.circle),
-                      child: NetImage(c.image, tint: C.photo, radius: 0, padding: 6),
+                      decoration: kDokan
+                          ? const BoxDecoration(color: C.photo, shape: BoxShape.circle)
+                          : kTanin
+                              ? BoxDecoration(color: C.photo, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line))
+                              : BoxDecoration(
+                                  color: C.brandWash,
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: const [BoxShadow(color: Color(0x12101A5C), blurRadius: 10, offset: Offset(0, 3))],
+                                ),
+                      child: NetImage(c.image, tint: kPets ? C.brandWash : C.photo, radius: 0, padding: 6),
                     ),
                     const SizedBox(height: 6),
                     Text(c.name,

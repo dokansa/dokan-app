@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../brand.dart';
 import '../l10n/lang.dart';
 import '../models/models.dart';
 import '../theme.dart';
@@ -55,12 +56,12 @@ class ProductRail extends StatelessWidget {
                         style: const TextStyle(color: C.muted)),
                   )
                 : SizedBox(
-                    height: 150 + cardInfoHeight(context),
+                    height: 150 + cardInfoHeight(context) + (kPets ? 16 : 0),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: EdgeInsets.symmetric(horizontal: 12, vertical: kPets ? 8 : 0),
                       itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      separatorBuilder: (_, __) => SizedBox(width: kDokan ? 8 : 10),
                       itemBuilder: (_, i) => ProductCard(items[i], index: i, width: 150),
                     ),
                   ),

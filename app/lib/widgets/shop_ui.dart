@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
+import '../brand.dart';
+
 import '../l10n/lang.dart';
 import '../models/models.dart';
 import '../theme.dart';
@@ -196,16 +198,34 @@ class ShopSectionTitle extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
       child: Row(
         children: [
-          if (icon != null) ...[ExcludeSemantics(child: Icon(icon, size: 20, color: iconColor)), const SizedBox(width: 6)],
+          // Alttanin: orange bar before the title. Pets.sa: icon in a soft blue bubble. Dokan: plain icon.
+          if (kTanin) ...[
+            Container(width: 4, height: 20, decoration: BoxDecoration(color: C.accent, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 8),
+          ] else if (kPets && icon != null) ...[
+            Container(
+              width: 30,
+              height: 30,
+              decoration: const BoxDecoration(color: C.brandWash, shape: BoxShape.circle),
+              child: ExcludeSemantics(child: Icon(icon, size: 17, color: C.primary)),
+            ),
+            const SizedBox(width: 8),
+          ] else if (icon != null) ...[ExcludeSemantics(child: Icon(icon, size: 20, color: iconColor)), const SizedBox(width: 6)],
           Flexible(
-            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17, weight: FontWeight.w800)),
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: display(kPets ? 18 : 17, weight: kTanin ? FontWeight.w700 : FontWeight.w800)),
           ),
           if (trailing != null) ...[const SizedBox(width: 8), trailing!],
           const Spacer(),
           if (onMore != null)
             TextButton(
               onPressed: onMore,
-              style: TextButton.styleFrom(foregroundColor: C.muted, minimumSize: const Size(48, 44)),
+              style: TextButton.styleFrom(
+                foregroundColor: kDokan ? C.muted : C.primary,
+                backgroundColor: kPets ? C.brandWash : null,
+                shape: kPets ? const StadiumBorder() : null,
+                minimumSize: const Size(48, kPets ? 34 : 44),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

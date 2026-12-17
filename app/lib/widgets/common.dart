@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -228,12 +229,18 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                     height: 40,
                     child: Center(
                       child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.ink, width: 1.4)),
+                        width: kDokan ? 30 : 32,
+                        height: kDokan ? 30 : 32,
+                        decoration: kDokan
+                            ? BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.ink, width: 1.4))
+                            : kTanin
+                                ? BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(10))
+                                : const BoxDecoration(color: C.primary, shape: BoxShape.circle,
+                                    boxShadow: [BoxShadow(color: Color(0x401134ED), blurRadius: 8, offset: Offset(0, 3))]),
                         child: _busy
-                            ? const Padding(padding: EdgeInsets.all(7), child: CircularProgressIndicator(strokeWidth: 2, color: C.ink))
-                            : const Icon(Icons.add_shopping_cart_outlined, color: C.ink, size: 16),
+                            ? Padding(padding: const EdgeInsets.all(7), child: CircularProgressIndicator(strokeWidth: 2, color: kDokan ? C.ink : Colors.white))
+                            : Icon(kDokan ? Icons.add_shopping_cart_outlined : Icons.add_rounded,
+                                color: kDokan ? C.ink : Colors.white, size: kDokan ? 16 : 20),
                       ),
                     ),
                   ),
@@ -244,10 +251,17 @@ class _ProductCardState extends ConsumerState<ProductCard> {
         ],
       ),
     );
-    return SizedBox(
-      width: widget.width,
-      child: Material(
+    // Each store has its own card: Dokan flat, Alttanin framed, Pets.sa floating.
+    final shape = kDokan
+        ? null
+        : RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(R.card),
+            side: kTanin ? const BorderSide(color: C.line) : BorderSide.none,
+          );
+    final card = Material(
         color: C.surface,
+        shape: shape,
+        clipBehavior: kDokan ? Clip.none : Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/product/${p.id}'),
           child: widget.imageHeight != null
@@ -261,7 +275,18 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                   children: [AspectRatio(aspectRatio: 1, child: photo), Expanded(child: info)],
                 ),
         ),
-      ),
+      );
+    return SizedBox(
+      width: widget.width,
+      child: kPets
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(R.card),
+                boxShadow: const [BoxShadow(color: Color(0x14101A5C), blurRadius: 14, offset: Offset(0, 4))],
+              ),
+              child: card,
+            )
+          : card,
     );
   }
 }
