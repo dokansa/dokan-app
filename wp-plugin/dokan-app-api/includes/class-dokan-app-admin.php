@@ -469,6 +469,8 @@ class Dokan_App_Admin {
 			</form>
 
 			<hr>
+			<?php Dokan_App_ApplePay::render_form(); ?>
+			<hr>
 			<h2>إرسال إشعار لجميع مستخدمي التطبيق</h2>
 			<p class="description">يوصل لكل من عنده التطبيق ومفعّل الإشعارات، سواء سجّل دخول أو لا.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('سيتم إرسال الإشعار لجميع المستخدمين. متابعة؟');">
