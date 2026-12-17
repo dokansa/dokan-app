@@ -8,6 +8,7 @@ import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/shop_ui.dart';
+import '../brand.dart';
 
 /// "مساعد دكان": the customer describes what they need in their own words and gets
 /// a short answer with matching products from the store.
@@ -106,7 +107,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.auto_awesome_rounded, color: C.accentText, size: 20),
           const SizedBox(width: 6),
-          Text(context.tr('مساعد دكان', 'Dokan assistant')),
+          Text(context.tr('مساعد ${Brand.shortAr}', '${Brand.shortEn} assistant')),
         ]),
         leading: Padding(
           padding: const EdgeInsets.all(5),
@@ -163,8 +164,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                   message: ChatMessage(
                     fromUser: false,
                     text: context.tr(
-                      'هلا! أنا مساعد دكان 🐾 قول لي عن حيوانك ووش تحتاج — العمر، المشكلة، الميزانية — وأطلع لك الأنسب من المتجر.',
-                      "Hi! I'm the Dokan assistant 🐾 Tell me about your pet and what you need — age, problem, budget — and I'll find the best fit in the store.",
+                      'هلا! أنا مساعد ${Brand.shortAr} 🐾 قول لي عن حيوانك ووش تحتاج — العمر، المشكلة، الميزانية — وأطلع لك الأنسب من المتجر.',
+                      "Hi! I'm the ${Brand.shortEn} assistant 🐾 Tell me about your pet and what you need — age, problem, budget — and I'll find the best fit in the store.",
                     ),
                     chips: _messages.isEmpty ? _starters(context, pet) : const [],
                   ),
@@ -184,8 +185,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Text(
-              context.tr('يقترح المساعد من منتجات دكان. للأعراض والأمراض راجع الطبيب البيطري.',
-                  'Suggestions come from Dokan products. For symptoms or illness, please see a vet.'),
+              context.tr('يقترح المساعد من منتجات ${Brand.shortAr}. للأعراض والأمراض راجع الطبيب البيطري.',
+                  'Suggestions come from ${Brand.shortEn} products. For symptoms or illness, please see a vet.'),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: C.muted),
             ),

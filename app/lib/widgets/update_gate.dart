@@ -10,6 +10,7 @@ import '../app_version.dart';
 import '../l10n/lang.dart';
 import '../state/providers.dart';
 import '../theme.dart';
+import '../brand.dart';
 
 /// Blocks the app when its code is older than the minimum the store asks for, and gets the
 /// customer onto the new version: first by downloading the over-the-air update right here,
@@ -70,7 +71,7 @@ class _MoveToNewAppState extends State<_MoveToNewApp> {
               const Spacer(),
               Image.asset('assets/brand/logo_circle.png', width: 150, height: 150),
               const SizedBox(height: 28),
-              Text(context.tr('تطبيق دكان الجديد صار جاهز 🎉', 'The new Dokan app is here 🎉'),
+              Text(context.tr('تطبيق ${Brand.shortAr} الجديد صار جاهز 🎉', 'The new ${Brand.shortEn} app is here 🎉'),
                   textAlign: TextAlign.center, style: display(24, weight: FontWeight.w700)),
               const SizedBox(height: 12),
               Text(
@@ -166,7 +167,7 @@ class _UpdateRequiredState extends State<_UpdateRequired> {
     final busy = _stage == _Stage.checking || _stage == _Stage.downloading;
     final title = switch (_stage) {
       _Stage.restart => context.tr('التحديث جاهز ✅', 'Update ready ✅'),
-      _ => context.tr('نسخة جديدة من دكان', 'A new version of Dokan'),
+      _ => context.tr('نسخة جديدة من ${Brand.shortAr}', 'A new version of ${Brand.shortEn}'),
     };
     final body = switch (_stage) {
       _Stage.checking => context.tr('نجهّز لك آخر تحديث…', 'Getting the latest update…'),

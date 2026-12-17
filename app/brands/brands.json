@@ -1,0 +1,35 @@
+{
+  "dokan": {
+    "label_ar": "دكان السعودية",
+    "short_ar": "دكان",
+    "store_url": "https://dokansa.com",
+    "android_package": "sa.dokansa.shop",
+    "ios_bundle": "sa.dokansa.shop",
+    "shorebird_app_id": "2a342bda-bba4-4428-a4e2-6b6e08eafcc8",
+    "firebase_android_app_id": "1:917838520906:android:954fc531772619b833fcb3",
+    "firebase_ios_app_id": "1:917838520906:ios:c61b0e3a5637dd9833fcb3",
+    "icon_background": "#FFFFFF"
+  },
+  "tanin": {
+    "label_ar": "متجر التنين",
+    "short_ar": "التنين",
+    "store_url": "https://alttanin.sa",
+    "android_package": "sa.alttanin.app",
+    "ios_bundle": "sa.alttanin.app",
+    "shorebird_app_id": "",
+    "firebase_android_app_id": "",
+    "firebase_ios_app_id": "",
+    "icon_background": "#FBF3E4"
+  },
+  "pets": {
+    "label_ar": "بيتس",
+    "short_ar": "بيتس",
+    "store_url": "https://pets.sa",
+    "android_package": "sa.pets.app",
+    "ios_bundle": "sa.pets.app",
+    "shorebird_app_id": "",
+    "firebase_android_app_id": "",
+    "firebase_ios_app_id": "",
+    "icon_background": "#1134ED"
+  }
+}

@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../brand.dart';
 
 /// In-app chat through the store's Chatwoot (same inbox the team already uses).
 class SupportScreen extends ConsumerWidget {
@@ -23,7 +24,7 @@ class SupportScreen extends ConsumerWidget {
     final user = ref.watch(sessionProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr('خدمة عملاء دكان', 'Dokan support')),
+        title: Text(context.tr('خدمة عملاء ${Brand.shortAr}', '${Brand.shortEn} support')),
         leading: Padding(
           padding: const EdgeInsets.all(5),
           child: RoundIconButton(icon: Icons.arrow_back_rounded, label: context.tr('رجوع', 'Back')),

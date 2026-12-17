@@ -15,6 +15,7 @@ import 'services/push_service.dart';
 import 'state/providers.dart';
 import 'theme.dart';
 import 'widgets/update_gate.dart';
+import 'brand.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +40,7 @@ class DokanApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
     return MaterialApp.router(
-      title: lang == 'ar' ? 'دكان' : 'Dokan',
+      title: lang == 'ar' ? Brand.shortAr : Brand.shortEn,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: lang == 'ar' ? const Locale('ar', 'SA') : const Locale('en'),

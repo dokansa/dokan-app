@@ -1,27 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Colors taken from the approved design canvas.
+import 'brand.dart';
+
+/// Colours: shared roles, per-store values (see brand.dart).
 class C {
-  static const ground = Color(0xFFF6F6F6);
+  static const ground = BrandColors.ground;
   static const surface = Color(0xFFFFFFFF);
-  static const ink = Color(0xFF121212);
+  static const ink = BrandColors.ink;
   static const muted = Color(0xFF6E6E6E);
   static const faint = Color(0xFF767676);
-  static const line = Color(0xFFEFEFEF);
-  /// Buttons and selected states: black, like the big marketplace apps.
-  static const primary = Color(0xFF121212);
-  static const primaryDeep = Color(0xFF000000);
-  static const primarySoft = Color(0xFF3A3A3A);
-  static const accent = Color(0xFFFF8A3D);
-  static const accentStrong = Color(0xFFF2711C);
+  static const line = BrandColors.line;
+  /// Buttons and selected states (Dokan: black, like the big marketplace apps).
+  static const primary = BrandColors.primary;
+  static const primaryDeep = BrandColors.primaryDeep;
+  static const primarySoft = BrandColors.primarySoft;
+  static const accent = BrandColors.accent;
+  static const accentStrong = BrandColors.accentStrong;
   /// Sale red: discounts and sale prices only.
   static const accentText = Color(0xFFD2381A);
 
-  /// Dokan green: the brand and information strips (delivery, genuine products).
-  static const brand = Color(0xFF0E4A43);
-  static const brandWash = Color(0xFFEEF5F3);
-  static const mint = Color(0xFFEEF5F3);
+  /// Store colour: the brand and information strips (delivery, genuine products).
+  static const brand = BrandColors.brand;
+  static const brandWash = BrandColors.brandWash;
+  static const mint = BrandColors.brandWash;
   static const peach = Color(0xFFFFE6D3);
   static const peachDeep = Color(0xFFFFD4B3);
   static const lilac = Color(0xFFE6E9F7);
@@ -30,18 +32,18 @@ class C {
   static const success = Color(0xFF1F9D6B);
 
   /// Photo backgrounds: one soft grey, so product photos sit on a calm, even wall.
-  static const photo = Color(0xFFF6F6F6);
+  static const photo = BrandColors.photo;
   static const tints = [photo, photo, photo, photo, photo];
 }
 
 class R {
-  static const card = 10.0;
-  static const button = 6.0;
+  static const card = BrandColors.cardRadius;
+  static const button = BrandColors.buttonRadius;
   static const chip = 999.0;
 }
 
 TextStyle display(double size, {FontWeight weight = FontWeight.w600, Color color = C.ink}) =>
-    GoogleFonts.ibmPlexSansArabic(fontSize: size, fontWeight: weight, color: color, height: 1.3);
+    GoogleFonts.getFont(Brand.fontDisplay, fontSize: size, fontWeight: weight, color: color, height: 1.3);
 
 ThemeData buildTheme() {
   final base = ThemeData(
@@ -54,7 +56,7 @@ ThemeData buildTheme() {
     ),
     scaffoldBackgroundColor: C.ground,
   );
-  final text = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
+  final text = GoogleFonts.getTextTheme(Brand.fontBody, base.textTheme).apply(
     bodyColor: C.ink,
     displayColor: C.ink,
   );
@@ -74,7 +76,7 @@ ThemeData buildTheme() {
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(54),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(R.button)),
-        textStyle: GoogleFonts.ibmPlexSansArabic(fontSize: 16, fontWeight: FontWeight.w700),
+        textStyle: GoogleFonts.getFont(Brand.fontBody, fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(

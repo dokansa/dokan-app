@@ -3,6 +3,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../l10n/lang.dart';
+import '../brand.dart';
 
 class PickedLocation {
   PickedLocation({
@@ -68,7 +69,7 @@ class LocationService {
       final r = await Dio(BaseOptions(
         connectTimeout: const Duration(seconds: 6),
         receiveTimeout: const Duration(seconds: 6),
-        headers: {'User-Agent': 'DokanSA-App/1.0 (+https://dokansa.com)'},
+        headers: {'User-Agent': 'ShopApp/1.0 (+${Brand.url})'},
       )).get('https://nominatim.openstreetmap.org/reverse', queryParameters: {
         'format': 'jsonv2',
         'lat': pos.latitude,

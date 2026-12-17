@@ -11,6 +11,7 @@ import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/permission_prompts.dart';
+import '../brand.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -130,7 +131,7 @@ class AccountScreen extends ConsumerWidget {
                   backgroundColor: C.peach,
                   child: Text(user.name.isEmpty ? 'د' : user.name.characters.first, style: display(18, weight: FontWeight.w700)),
                 ),
-                title: Text(user.name.isEmpty ? context.tr('عميل دكان', 'Dokan customer') : user.name,
+                title: Text(user.name.isEmpty ? context.tr('عميل ${Brand.shortAr}', '${Brand.shortEn} customer') : user.name,
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(user.phone,
                     textDirection: TextDirection.ltr, textAlign: context.isAr ? TextAlign.right : TextAlign.left),
@@ -202,7 +203,7 @@ class AccountScreen extends ConsumerWidget {
             ),
           _Tile(
             icon: Icons.auto_awesome_rounded,
-            title: context.tr('مساعد دكان', 'Dokan assistant'),
+            title: context.tr('مساعد ${Brand.shortAr}', '${Brand.shortEn} assistant'),
             onTap: () => context.push('/assistant'),
           ),
           _Tile(
@@ -232,7 +233,7 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              context.tr('دكان السعودية · الإصدار $kAppCode', 'Dokan Saudi · version $kAppCode'),
+              context.tr('${Brand.nameAr} · الإصدار $kAppCode', '${Brand.nameEn} · version $kAppCode'),
               style: const TextStyle(fontSize: 12, color: C.faint),
             ),
           ),

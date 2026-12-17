@@ -5,6 +5,9 @@ name: iOS build (TestFlight)
 on:
   workflow_dispatch:
     inputs:
+      brand:
+        description: "store: dokan, tanin or pets"
+        default: "dokan"
       runner:
         description: "macOS runner label"
         default: "macos-26"
@@ -28,6 +31,7 @@ jobs:
         working-directory: app
         shell: bash
     env:
+      BRAND: ${{ github.event.inputs.brand || 'dokan' }}
       STORE_URL: https://dokansa.com
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       BUNDLE_ID: sa.dokansa.shop
@@ -61,6 +65,15 @@ jobs:
           mkdir -p ~/.appstoreconnect/private_keys
           printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
           echo "ASC_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" >> $GITHUB_ENV
+      - name: Store identity (dokan / tanin / pets)
+        run: |
+          python3 ../tool/brand.py "$BRAND" | tee /tmp/brand.env
+          while IFS='=' read -r k v; do
+            echo "$k=$v" >> "$GITHUB_ENV"
+          done < /tmp/brand.env
+          if [ "$BRAND" != dokan ] && ! grep -q "^SHOREBIRD_APP_ID=." /tmp/brand.env && [ "$MODE" != "plain" ]; then
+            echo "::error::$BRAND has no Shorebird app yet (brands.json) - refusing to build under Dokan's app"; exit 1
+          fi
       - name: iOS project
         run: |
           flutter create --org sa.dokansa --project-name dokan_app --platforms ios .
@@ -68,12 +81,12 @@ jobs:
           flutter pub get
           PBX=ios/Runner.xcodeproj/project.pbxproj
           # App ID, team and automatic signing for the app target.
-          perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = sa\.dokansa\.dokanApp;/PRODUCT_BUNDLE_IDENTIFIER = sa.dokansa.shop;\n\t\t\t\tDEVELOPMENT_TEAM = 4VGU73Z5H3;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner\/Runner.entitlements;/g' $PBX
+          perl -pi -e 's/PRODUCT_BUNDLE_IDENTIFIER = sa\.dokansa\.dokanApp;/PRODUCT_BUNDLE_IDENTIFIER = $ENV{BUNDLE_ID};\n\t\t\t\tDEVELOPMENT_TEAM = 4VGU73Z5H3;\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner\/Runner.entitlements;/g' $PBX
           # iPhone only (no iPad build, so no iPad screenshots or iPad review).
           perl -pi -e 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/g' $PBX
           grep -q 'TARGETED_DEVICE_FAMILY = "1,2"' $PBX && exit 1 || true
           perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' $PBX
-          grep -c "sa.dokansa.shop" $PBX
+          grep -c "$BUNDLE_ID" $PBX
           cat > ios/Runner/Runner.entitlements <<'XML'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -87,8 +100,8 @@ jobs:
           sed -i '' 's/^          //' ios/Runner/Runner.entitlements
           P=ios/Runner/Info.plist
           B=/usr/libexec/PlistBuddy
-          $B -c "Set :CFBundleDisplayName دكان" $P || $B -c "Add :CFBundleDisplayName string دكان" $P
-          $B -c "Set :CFBundleName دكان" $P || true
+          $B -c "Set :CFBundleDisplayName $BRAND_SHORT" $P || $B -c "Add :CFBundleDisplayName string $BRAND_SHORT" $P
+          $B -c "Set :CFBundleName $BRAND_SHORT" $P || true
           $B -c "Set :CFBundleDevelopmentRegion ar" $P || $B -c "Add :CFBundleDevelopmentRegion string ar" $P
           $B -c "Add :CFBundleLocalizations array" $P || true
           $B -c "Add :CFBundleLocalizations:0 string ar" $P || true
@@ -110,7 +123,7 @@ jobs:
       - name: Build (Shorebird release, unsigned archive)
         if: env.MODE != 'patch'
         run: |
-          DEFINES="--dart-define=STORE_URL=$STORE_URL"
+          DEFINES="--dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID"
           shorebird release ios --no-codesign --no-confirm -- --build-name="$VNAME" --build-number="$VCODE" $DEFINES 2>&1 | tee build.log
           ls -la build/ios/archive/
       - name: Sign and upload to TestFlight
@@ -144,7 +157,7 @@ jobs:
       - name: Over-the-air patch
         if: env.MODE == 'patch'
         run: |
-          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- --dart-define=STORE_URL=$STORE_URL 2>&1 | tee build.log
+          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- --dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID 2>&1 | tee build.log
       - name: Clean up key
         if: always()
         run: rm -rf ~/.appstoreconnect

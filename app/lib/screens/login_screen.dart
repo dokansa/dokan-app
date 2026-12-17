@@ -12,6 +12,7 @@ import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/permission_prompts.dart';
+import '../brand.dart';
 
 const _whatsappGreen = Color(0xFF1FA855);
 
@@ -190,13 +191,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with WidgetsBindingOb
             child: Image.asset('assets/brand/logo_circle.png', width: 84, height: 84, filterQuality: FilterQuality.high),
           ),
           const SizedBox(height: 18),
-          Text(_sent ? context.tr('اكتب الرمز', 'Enter the code') : context.tr('أهلاً في دكان', 'Welcome to Dokan'),
+          Text(_sent ? context.tr('اكتب الرمز', 'Enter the code') : context.tr('أهلاً في ${Brand.shortAr}', 'Welcome to ${Brand.shortEn}'),
               style: display(26, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(
             _sent
                 ? context.tr('أرسلنا رمز التحقق $sentVia إلى ${_phone.text}', 'We sent a code $sentVia to ${_phone.text}')
-                : context.tr('سجّل برقم جوالك، نفس حسابك في موقع دكان', 'Sign in with your mobile number — same account as dokansa.com'),
+                : context.tr('سجّل برقم جوالك، نفس حسابك في موقع ${Brand.shortAr}', 'Sign in with your mobile number — same account as ${Brand.host}'),
             style: const TextStyle(color: C.muted, fontSize: 15),
           ),
           const SizedBox(height: 24),

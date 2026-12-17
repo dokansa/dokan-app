@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/permission_prompts.dart';
 import '../widgets/product_rail.dart';
 import '../widgets/shop_ui.dart';
+import '../brand.dart';
 
 /// One place the "for you" wall takes products from: a past search, a category they like, or best sellers.
 class _Source {
@@ -350,12 +351,12 @@ class _HomeHeader extends StatelessWidget {
       titleSpacing: 14,
       centerTitle: false,
       title: Semantics(
-        label: context.tr('دكان السعودية', 'Dokan Saudi'),
+        label: context.tr(Brand.nameAr, Brand.nameEn),
         child: Image.asset('assets/brand/wordmark-2026.png', height: 34, filterQuality: FilterQuality.high),
       ),
       actions: [
         IconButton(
-          tooltip: context.tr('مساعد دكان', 'Dokan assistant'),
+          tooltip: context.tr('مساعد ${Brand.shortAr}', '${Brand.shortEn} assistant'),
           onPressed: () => context.push('/assistant'),
           icon: const Icon(Icons.auto_awesome_outlined, color: C.ink),
         ),

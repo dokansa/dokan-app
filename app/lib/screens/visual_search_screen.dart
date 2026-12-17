@@ -12,6 +12,7 @@ import '../state/providers.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/shop_ui.dart';
+import '../brand.dart';
 
 /// Search by photo: the phone reads the barcode and the words on the package (on the device,
 /// no keys needed), then the store finds the product. With Claude enabled on the store, the
@@ -112,7 +113,7 @@ class _VisualSearchState extends ConsumerState<VisualSearchScreen> {
       await rec.close();
 
       if (!mounted) return;
-      setState(() => _status = context.tr('ندوّر عليه في دكان…', 'Looking for it in Dokan…'));
+      setState(() => _status = context.tr('ندوّر عليه في ${Brand.shortAr}…', 'Looking for it in ${Brand.shortEn}…'));
       final bytes = await File(path).readAsBytes();
       final r = await api.searchImage(base64Encode(bytes), text);
       _finish(r.$2, r.$1);

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../brand.dart';
 import '../config.dart';
 import '../l10n/lang.dart';
 
@@ -66,7 +67,7 @@ class ApiClient {
         // Product / category lists and the store config are the same for everyone: they go out
         // with no login or cart token, so the store's server can answer them from its cache.
         final catalogue = options.method == 'GET' &&
-            (options.path.contains('/wc/store/v1/products') || options.path.endsWith('/dokan-app/v1/config'));
+            (options.path.contains('/wc/store/v1/products') || options.path.endsWith('/${Brand.apiNamespace}/config'));
         if (catalogue) {
           handler.next(options);
           return;
@@ -77,7 +78,7 @@ class ApiClient {
           options.headers['X-Dokan-App-Token'] = t;
         }
         if (options.path.startsWith(AppConfig.storeApi) ||
-            options.path.contains('/dokan-app/v1/orders/')) {
+            options.path.contains('/${Brand.apiNamespace}/orders/')) {
           if (client.cartToken != null) options.headers['Cart-Token'] = client.cartToken;
           if (client.nonce != null) options.headers['Nonce'] = client.nonce;
         }
@@ -139,7 +140,7 @@ class ApiClient {
   final _cache = <String, _Cached>{};
 
   String? _cacheKey(String url, Map<String, dynamic>? query) {
-    final public = url.contains('/wc/store/v1/products') || url.endsWith('/dokan-app/v1/config');
+    final public = url.contains('/wc/store/v1/products') || url.endsWith('/${Brand.apiNamespace}/config');
     if (!public) return null;
     final q = (query ?? const {}).entries.map((e) => '${e.key}=${e.value}').toList()..sort();
     return '${AppLang.code}|$url?${q.join('&')}';

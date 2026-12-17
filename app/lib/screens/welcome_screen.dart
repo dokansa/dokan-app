@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/lang.dart';
 import '../services/push_service.dart';
 import '../theme.dart';
+import '../brand.dart';
 
 /// First launch only: welcome, then the system dialogs for notifications and location.
 class Onboarding {
@@ -69,11 +70,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       (
         image: true,
         icon: Icons.pets_rounded,
-        title: context.tr('أهلاً بك في دكان 👋', 'Welcome to Dokan 👋'),
-        body: context.tr(
-          'كل اللي يحتاجه حيوانك الأليف في مكان واحد: أكل، رمل، ألعاب وعناية — بأسعار دكان وتوصيل لباب بيتك.',
-          'Everything your pet needs in one place: food, litter, toys and care — Dokan prices, delivered to your door.',
-        ),
+        title: context.tr('أهلاً بك في ${Brand.shortAr} 👋', 'Welcome to ${Brand.shortEn} 👋'),
+        body: context.tr(Brand.welcomeAr, Brand.welcomeEn),
         cta: context.tr('يلا نبدأ', "Let's start"),
         skip: '',
       ),
