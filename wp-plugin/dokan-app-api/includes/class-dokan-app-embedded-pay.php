@@ -56,7 +56,7 @@ class Dokan_App_Embedded_Pay {
 	/**
 	 * Call MyFatoorah. Returns the decoded body or WP_Error.
 	 */
-	private static function call( $path, $body ) {
+	public static function call( $path, $body ) {
 		$mf = self::mf();
 		if ( '' === $mf['key'] ) {
 			return new WP_Error( 'no_key', 'MyFatoorah API key is not set in the WooCommerce plugin.' );

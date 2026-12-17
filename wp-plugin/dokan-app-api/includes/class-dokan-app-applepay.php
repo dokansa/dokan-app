@@ -16,6 +16,7 @@ class Dokan_App_ApplePay {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'serve' ), 0 );
 		add_action( 'admin_post_dokan_app_applepay', array( __CLASS__, 'save' ) );
+		add_action( 'admin_post_dokan_app_applepay_register', array( __CLASS__, 'register' ) );
 	}
 
 	public static function serve() {
@@ -54,6 +55,26 @@ class Dokan_App_ApplePay {
 		exit;
 	}
 
+	/** Admin: register this site's domain for Apple Pay with MyFatoorah (with the store's own API key, server side). */
+	public static function register() {
+		if ( ! current_user_can( 'manage_woocommerce' ) || ! check_admin_referer( 'dokan_app_applepay_register' ) ) {
+			wp_die( 'غير مسموح' );
+		}
+		$msg = 'no-myfatoorah';
+		if ( class_exists( 'Dokan_App_Embedded_Pay' ) ) {
+			$r = Dokan_App_Embedded_Pay::call( '/v2/RegisterApplePayDomain', array( 'DomainName' => Dokan_App_Helpers::store_host() ) );
+			if ( is_wp_error( $r ) ) {
+				$msg = 'error: ' . $r->get_error_message();
+			} else {
+				$ok  = ! empty( $r['IsSuccess'] );
+				$msg = ( $ok ? 'registered: ' : 'failed: ' ) . substr( wp_json_encode( $r['Message'] ?? ( $r['ValidationErrors'] ?? '' ), JSON_UNESCAPED_UNICODE ), 0, 200 );
+			}
+		}
+		update_option( 'dokan_app_applepay_reg', $msg, false );
+		wp_safe_redirect( admin_url( 'admin.php?page=' . Dokan_App_Admin::SLUG . '&tab=settings#applepay' ) );
+		exit;
+	}
+
 	/** Small form for the settings page. */
 	public static function render_form() {
 		$has = '' !== (string) get_option( self::OPT, '' );
@@ -67,6 +88,14 @@ class Dokan_App_ApplePay {
 			<input type="url" name="url" class="large-text" dir="ltr" placeholder="رابط الملف من رسالة ماي فاتورة" required>
 			<?php submit_button( 'تحميل الملف للموقع', 'secondary', 'submit', false ); ?>
 		</form>
+		<?php if ( $has ) : ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:8px">
+			<input type="hidden" name="action" value="dokan_app_applepay_register">
+			<?php wp_nonce_field( 'dokan_app_applepay_register' ); ?>
+			<?php submit_button( 'تسجيل الدومين في ماي فاتورة', 'secondary', 'submit', false ); ?>
+			<?php $rg = (string) get_option( 'dokan_app_applepay_reg', '' ); echo $rg ? ' <code dir="ltr">' . esc_html( $rg ) . '</code>' : ''; ?>
+		</form>
+		<?php endif; ?>
 		<?php
 	}
 }
