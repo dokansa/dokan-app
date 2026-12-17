@@ -1,0 +1,28 @@
+# One-off: create the Shorebird apps for the other stores and print their app_id
+# (then they go into app/brands/brands.json).
+name: Shorebird apps
+on:
+  workflow_dispatch:
+    inputs:
+      brands:
+        description: "space-separated brands"
+        default: "tanin pets"
+jobs:
+  init:
+    runs-on: ubuntu-latest
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+    steps:
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - uses: shorebirdtech/setup-shorebird@v1
+      - run: shorebird init --help
+      - run: shorebird apps list || true
+      - name: Create
+        run: |
+          for b in ${{ github.event.inputs.brands }}; do
+            case $b in tanin) NAME="Alttanin";; pets) NAME="Pets.sa";; *) NAME="$b";; esac
+            rm -rf /tmp/p && flutter create --platforms android,ios --project-name "${b}_app" /tmp/p >/dev/null
+            (cd /tmp/p && rm -f shorebird.yaml && (shorebird init --force --display-name "$NAME" --verbose < /dev/null || shorebird init --force < /dev/null) ; echo "== $b"; grep app_id shorebird.yaml || true)
+          done
