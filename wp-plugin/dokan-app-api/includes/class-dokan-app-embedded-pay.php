@@ -303,10 +303,10 @@ h2{font-size:16px;margin:18px 0 10px}
 		);
 		status_header( 200 );
 		self::head( 'الدفع · طلب #' . $order->get_order_number() );
-		$logo = plugins_url( 'assets/wordmark.png', DOKAN_APP_FILE );
+		$logo = Dokan_App_Helpers::store_logo_url();
 		?>
 <div class="wrap">
-	<div class="brand"><img src="<?php echo esc_url( $logo ); ?>" alt="دكان السعودية" onerror="this.style.display='none'"><span>طلب #<?php echo esc_html( $order->get_order_number() ); ?></span></div>
+	<div class="brand"><img src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( Dokan_App_Helpers::store_name() ); ?>" onerror="this.style.display='none'"><span>طلب #<?php echo esc_html( $order->get_order_number() ); ?></span></div>
 	<div class="total"><small>المبلغ المطلوب</small><b><?php echo esc_html( self::money( $total ) ); ?><i>ر.س</i></b>
 		<div class="items"><?php echo esc_html( wp_trim_words( implode( ' · ', $names ), 22, '…' ) ); ?></div></div>
 	<h2>اختر طريقة الدفع</h2>
@@ -320,7 +320,7 @@ h2{font-size:16px;margin:18px 0 10px}
 <script>
 (function(){
 	var cfg = <?php echo wp_json_encode( $config ); ?>;
-	var execUrl = <?php echo wp_json_encode( rest_url( 'dokan-app/v1/pay/execute' ) ); ?>;
+	var execUrl = <?php echo wp_json_encode( rest_url( DOKAN_APP_NS . '/pay/execute' ) ); ?>;
 	var order = <?php echo (int) $order->get_id(); ?>, token = <?php echo wp_json_encode( $token ); ?>;
 	var fallback = <?php echo wp_json_encode( $fallback ); ?>;
 	function err(t){var e=document.getElementById('err');e.textContent=t;e.style.display='block';document.getElementById('busy').style.display='none';window.scrollTo(0,0);}
@@ -343,7 +343,7 @@ h2{font-size:16px;margin:18px 0 10px}
 
 	public static function routes() {
 		register_rest_route(
-			'dokan-app/v1',
+			DOKAN_APP_NS,
 			'/pay/execute',
 			array(
 				'methods'             => 'POST',
@@ -370,7 +370,7 @@ h2{font-size:16px;margin:18px 0 10px}
 			'CallBackUrl'        => $back,
 			'ErrorUrl'           => $back,
 			'Language'           => 'ar',
-			'CustomerName'       => '' !== $name ? $name : 'عميل دكان',
+			'CustomerName'       => '' !== $name ? $name : 'عميل ' . Dokan_App_Helpers::store_short(),
 			'CustomerReference'  => (string) $order_id,
 			'UserDefinedField'   => 'dokan-app-epay',
 		);

@@ -274,7 +274,7 @@ class Dokan_App_Claude {
 		foreach ( Dokan_App_Search::type_defs() as $k => $d ) {
 			$types[] = $k . ' (' . $d['label'][0] . ' / ' . $d['label'][1] . ')';
 		}
-		$system = "You parse shopping queries for Dokan (dokansa.com), a Saudi pet-supplies store. Queries are Arabic (often Gulf/Saudi dialect), English or transliterated, and may contain typos.\n"
+		$system = "You parse shopping queries for " . Dokan_App_Helpers::store_name() . ' (' . Dokan_App_Helpers::store_host() . "), a Saudi pet-supplies store. Queries are Arabic (often Gulf/Saudi dialect), English or transliterated, and may contain typos.\n"
 			. "Return ONLY one JSON object, no markdown, with exactly these keys:\n"
 			. '{"pet_kind": "cat"|"dog"|"bird"|"fish"|"small"|null, "type": one of TYPES or null, "stage": "junior"|"adult"|"senior"|null, "health": [subset of HEALTH], "brand": exact name from BRANDS or null, "min_price": number|null, "max_price": number|null, "sort": "price_asc"|"popularity"|"date"|null, "on_sale": true|false, "keywords": [up to 4 other important product words, typos fixed, in the language of the product titles]}' . "\n"
 			. "Rules: pet_kind only when the query (or conversation) itself names or clearly implies the animal — never copy it from the pet profile. small = rabbits, hamsters, turtles, guinea pigs. junior = kitten / puppy / young. Prices are SAR. Use null / [] / false when not stated. Do not repeat in keywords what the other keys already capture; ignore greetings and filler words.\n"
@@ -506,7 +506,7 @@ class Dokan_App_Claude {
 	private static function chat( $messages, $pet, $cands ) {
 		$en      = Dokan_App_Helpers::is_en();
 		$profile = self::pet_profile( $pet );
-		$system  = "أنت «مساعد دكان»، مساعد متجر دكان السعودية لمستلزمات الحيوانات الأليفة (dokansa.com).\n"
+		$system  = 'أنت «مساعد ' . Dokan_App_Helpers::store_short() . '»، مساعد ' . Dokan_App_Helpers::store_name() . ' لمستلزمات الحيوانات الأليفة (' . Dokan_App_Helpers::store_host() . ").\n"
 			. ( $en ? "- The customer writes in English: reply in friendly, simple English.\n" : "- ردّ بلهجة سعودية ودودة ومختصرة.\n" )
 			. "- الرد من جملة إلى ثلاث جمل فقط.\n"
 			. "- رشّح منتجات فقط من قائمة «المنتجات المتاحة» أدناه وبأرقامها (id). لا تخترع منتجات ولا أسعار ولا خصومات ولا توفّر، ولا تذكر سعرًا غير موجود في القائمة.\n"
@@ -694,7 +694,7 @@ class Dokan_App_Claude {
 			$adv = self::advice( $text, $c );
 			if ( '' !== $adv['tip'] && $ids ) {
 				$ids   = array_slice( self::prefer_ids( array_values( array_map( 'intval', $r['ids'] ) ), $adv['prefer'] ), 0, 6 );
-				$reply = $adv['tip'] . ' ' . call_user_func( $t, 'وهذي أنسب اختياراتي لك من دكان:', 'Here are my best picks for you from Dokan:' );
+				$reply = $adv['tip'] . ' ' . call_user_func( $t, 'وهذي أنسب اختياراتي لك من ' . Dokan_App_Helpers::store_short() . ':', 'Here are my best picks for you from ' . Dokan_App_Helpers::store_name() . ':' );
 			} elseif ( $ids ) {
 				$reply = call_user_func( $t, 'أبشر! ', 'Sure! ' ) . $r['reply'] . call_user_func( $t, '. هذي أفضلها:', '. Here are the best ones:' );
 			} else {

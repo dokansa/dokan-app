@@ -562,7 +562,7 @@ class Dokan_App_OTP {
 		if ( false === strpos( $msg_tpl, '{code}' ) ) {
 			$msg_tpl = Dokan_App_Helpers::t( 'رمز التحقق: {code}', 'Verification code: {code}' );
 		}
-		$message = str_replace( '{code}', $code, $msg_tpl );
+		$message = str_replace( array( '{code}', '{store}' ), array( $code, Dokan_App_Helpers::store_short() ), $msg_tpl );
 		$url     = str_replace(
 			array( '{phone}', '{message}', '{code}' ),
 			array( rawurlencode( $phone ), rawurlencode( $message ), rawurlencode( $code ) ),

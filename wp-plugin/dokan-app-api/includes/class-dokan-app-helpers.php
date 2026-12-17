@@ -29,7 +29,7 @@ class Dokan_App_Helpers {
 			'wa_language'          => 'ar',
 			'sms_url'              => '',
 			'sms_method'           => 'GET',
-			'sms_message'          => 'رمز التحقق لتطبيق دكان: {code}',
+			'sms_message'          => 'رمز التحقق لتطبيق {store}: {code}',
 			'chatwoot_base_url'    => '',
 			'chatwoot_token'       => '',
 			'whatsapp'             => '',
@@ -49,7 +49,7 @@ class Dokan_App_Helpers {
 			'delivery_note_extra'  => 'لا يوجد توصيل يوم الجمعة.',
 			// v1.2 — English variants, OTP channels, policies.
 			'wa_language_en'          => '',
-			'sms_message_en'          => 'Your Dokan app verification code: {code}',
+			'sms_message_en'          => 'Your {store} app verification code: {code}',
 			'delivery_note_riyadh_en' => 'Delivery inside Riyadh within 1-3 days',
 			'delivery_note_ksa_en'    => 'Outside Riyadh within 2-7 days; shipping is charged by weight',
 			'delivery_note_extra_en'  => 'No deliveries on Fridays.',
@@ -367,6 +367,48 @@ class Dokan_App_Helpers {
 	 * @param string $phone Phone.
 	 * @return string
 	 */
+	/** True on Dokan's own site build (the other stores get the neutral "shop-app" build). */
+	public static function is_dokan() {
+		return 'dokan-app/v1' === DOKAN_APP_NS;
+	}
+
+	/** Store name as customers know it (setting «store_name», else the site title). */
+	public static function store_name() {
+		$n = trim( (string) self::setting( 'store_name' ) );
+		if ( '' === $n ) {
+			$n = trim( wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
+		}
+		return '' !== $n ? $n : wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/** Short name for sentences: «مساعد …», «عميل …» (setting «store_short», else the name without «متجر»). */
+	public static function store_short() {
+		$n = trim( (string) self::setting( 'store_short' ) );
+		if ( '' !== $n ) {
+			return $n;
+		}
+		if ( self::is_dokan() ) {
+			return 'دكان';
+		}
+		$n = preg_replace( '/^\s*متجر\s+/u', '', self::store_name() );
+		return '' !== $n ? $n : self::store_name();
+	}
+
+	/** Site host, e.g. alttanin.sa. */
+	public static function store_host() {
+		return (string) wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/** Store logo for pages the plugin draws (in-app payment page). */
+	public static function store_logo_url() {
+		if ( self::is_dokan() ) {
+			return plugins_url( 'assets/wordmark.png', DOKAN_APP_FILE );
+		}
+		$id  = (int) get_theme_mod( 'custom_logo' );
+		$url = $id ? wp_get_attachment_image_url( $id, 'medium' ) : '';
+		return $url ? $url : (string) get_site_icon_url( 192 );
+	}
+
 	public static function last9( $phone ) {
 		$digits = preg_replace( '/\D+/', '', (string) $phone );
 		return strlen( $digits ) >= 9 ? substr( $digits, -9 ) : '';

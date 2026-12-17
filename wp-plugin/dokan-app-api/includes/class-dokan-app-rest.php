@@ -1008,7 +1008,7 @@ class Dokan_App_REST {
 		if ( '' === $n ) {
 			$n = (string) get_transient( 'dokan_app_site_wa' );
 			if ( '' === $n ) {
-				$n   = '966564986755'; // dokansa.com's WhatsApp button.
+				$n   = Dokan_App_Helpers::is_dokan() ? '966564986755' : ''; // dokansa.com's WhatsApp button; others: read from the site.
 				$res = wp_remote_get( home_url( '/' ), array( 'timeout' => 8 ) );
 				if ( ! is_wp_error( $res ) && preg_match( '#wa\.me/(\d{9,15})#', (string) wp_remote_retrieve_body( $res ), $m ) ) {
 					$n = $m[1];
@@ -1331,7 +1331,7 @@ class Dokan_App_REST {
 				$admin   = get_option( 'admin_email' );
 				$link    = admin_url( 'user-edit.php?user_id=' . $uid );
 				$subject = '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] طلب حذف حساب من التطبيق';
-				$message = "طلب عميل حذف حسابه من خلال تطبيق دكان.\n\nرقم المستخدم: {$uid}\nرابط الحساب: {$link}\n\nتم إيقاف دخول الحساب عبر التطبيق. يرجى مراجعة الطلب وحذف البيانات حسب سياسة المتجر.";
+				$message = "طلب عميل حذف حسابه من خلال التطبيق.\n\nرقم المستخدم: {$uid}\nرابط الحساب: {$link}\n\nتم إيقاف دخول الحساب عبر التطبيق. يرجى مراجعة الطلب وحذف البيانات حسب سياسة المتجر.";
 				if ( $admin ) {
 					wp_mail( $admin, $subject, $message );
 				}

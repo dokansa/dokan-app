@@ -53,8 +53,8 @@ class Dokan_App_Admin {
 	public static function menu() {
 		add_submenu_page(
 			'woocommerce',
-			'تطبيق دكان',
-			'تطبيق دكان',
+			'تطبيق ' . Dokan_App_Helpers::store_short(),
+			'تطبيق ' . Dokan_App_Helpers::store_short(),
 			'manage_woocommerce',
 			self::SLUG,
 			array( __CLASS__, 'render_page' )
@@ -182,7 +182,7 @@ class Dokan_App_Admin {
 		$tab = isset( $_GET['tab'] ) && in_array( $_GET['tab'], array( 'search', 'errors' ), true ) ? sanitize_key( $_GET['tab'] ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification
 		?>
 		<div class="wrap" dir="rtl" style="max-width:960px">
-			<h1>تطبيق دكان</h1>
+			<h1>تطبيق <?php echo esc_html( Dokan_App_Helpers::store_short() ); ?></h1>
 			<?php if ( isset( $msgs[ $notice ] ) ) : ?>
 				<div class="notice notice-<?php echo esc_attr( $msgs[ $notice ][0] ); ?> is-dismissible"><p><?php echo esc_html( $msgs[ $notice ][1] ); ?></p></div>
 			<?php endif; ?>
@@ -448,7 +448,7 @@ class Dokan_App_Admin {
 					<tr>
 						<th scope="row">الدفع المدمج (ماي فاتورة)</th>
 						<td><label><input type="checkbox" name="s[embedded_pay]" value="1" <?php checked( ! empty( $s['embedded_pay'] ) ); ?>>
-							صفحة دفع بتصميم دكان داخل التطبيق: Apple Pay وSTC Pay ومدى وفيزا، على نفس حساب ماي فاتورة</label>
+							صفحة دفع بتصميم المتجر داخل التطبيق: Apple Pay وSTC Pay ومدى وفيزا، على نفس حساب ماي فاتورة</label>
 							<p class="description">حالة الربط مع ماي فاتورة: <code dir="ltr"><?php echo esc_html( class_exists( 'Dokan_App_Embedded_Pay' ) ? Dokan_App_Embedded_Pay::health() : 'n/a' ); ?></code>
 							— لو ما اشتغلت الجلسة، يتحول العميل تلقائياً لصفحة الدفع العادية.</p></td>
 					</tr>
@@ -811,7 +811,7 @@ class Dokan_App_Admin {
 			self::back( 'no_device' );
 		}
 		$en = 'en' === Dokan_App_Helpers::user_lang( $uid );
-		$n  = Dokan_App_Push::send_to_user( $uid, $en ? 'Test notification' : 'إشعار تجريبي', $en ? 'This is a test notification from Dokan 🐾' : 'هذا إشعار تجريبي من متجر دكان 🐾', array( 'type' => 'promo' ) );
+		$n  = Dokan_App_Push::send_to_user( $uid, $en ? 'Test notification' : 'إشعار تجريبي', $en ? 'This is a test notification from ' . Dokan_App_Helpers::store_name() . ' 🐾' : 'هذا إشعار تجريبي من ' . Dokan_App_Helpers::store_name() . ' 🐾', array( 'type' => 'promo' ) );
 		self::back( 'test_sent', $n );
 	}
 }

@@ -218,7 +218,7 @@ class Dokan_App_Complaints {
 			$cats  = implode( ', ', array_keys( self::categories() ) );
 			$en    = Dokan_App_Helpers::is_en();
 			$state = $order ? ( 'Order #' . $order->get_order_number() . ' status: ' . $order->get_status() . ( $order->get_date_completed() ? ', delivered ' . human_time_diff( $order->get_date_completed()->getTimestamp() ) . ' ago' : '' ) ) : 'No order selected';
-			$sys   = "You triage customer complaints for Dokan (dokansa.com), a Saudi pet-supplies store. Store policy:\n" . self::policy_text() .
+			$sys   = "You triage customer complaints for " . Dokan_App_Helpers::store_name() . ' (' . Dokan_App_Helpers::store_host() . "), a Saudi pet-supplies store. Store policy:\n" . self::policy_text() .
 				"\n\nReturn ONLY compact JSON: {\"category\": one of [$cats], \"subject\": short title (max 60 chars) in " . ( $en ? 'English' : 'Arabic' ) .
 				', "urgency": "high"|"normal", "reply": one or two warm sentences to the customer in ' . ( $en ? 'English' : 'Saudi Arabic' ) .
 				' saying what will happen next under the policy and what to attach (order number / photo) if needed. Never promise refunds, compensation or discount codes, never invent facts}.';
@@ -264,7 +264,7 @@ class Dokan_App_Complaints {
 	 * ------------------------------------------------------------------ */
 
 	public static function routes() {
-		$ns   = 'dokan-app/v1';
+		$ns   = DOKAN_APP_NS;
 		$auth = array( 'Dokan_App_Auth', 'permission_user' );
 		register_rest_route( $ns, '/complaints', array(
 			array( 'methods' => 'GET', 'callback' => array( __CLASS__, 'list_cases' ), 'permission_callback' => $auth ),
@@ -427,7 +427,7 @@ class Dokan_App_Complaints {
 			}
 
 			$lines = array( $details );
-			$meta  = array( '— من تطبيق دكان', 'النوع: ' . $label_ar );
+			$meta  = array( '— من التطبيق', 'النوع: ' . $label_ar );
 			if ( $cancelled ) {
 				$meta[] = 'تم إيقاف الطلب (طلب إلغاء) — الطلب بانتظار الإلغاء.';
 			}
@@ -605,7 +605,7 @@ class Dokan_App_Complaints {
 			$out = self::shape( $p );
 			$det = (string) get_post_meta( $id, '_dks_cs_details', true );
 			// Hide the internal footer the app adds for the admin.
-			$det = preg_replace( '/\n*— من تطبيق دكان.*$/su', '', $det );
+			$det = preg_replace( '/\n*— من (?:تطبيق دكان|التطبيق).*$/su', '', $det );
 			$out['details'] = trim( $det );
 			$out['photos']  = array();
 			foreach ( (array) get_post_meta( $id, '_dokan_app_photos', true ) as $a ) {
@@ -668,7 +668,7 @@ class Dokan_App_Complaints {
 		$en  = 'en' === Dokan_App_Helpers::user_lang( $uid );
 		Dokan_App_Push::send_to_user(
 			$uid,
-			$en ? 'Dokan customer care' : 'خدمة عملاء دكان',
+			$en ? Dokan_App_Helpers::store_name() . ' customer care' : 'خدمة عملاء ' . Dokan_App_Helpers::store_short(),
 			$en ? $body_en : $body_ar,
 			array( 'type' => 'link', 'link' => '/complaint/' . $case_id )
 		);

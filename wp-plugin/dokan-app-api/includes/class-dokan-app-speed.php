@@ -25,7 +25,7 @@ class Dokan_App_Speed {
 		'#^/wc/store/v1/products/categories/?$#',
 		'#^/wc/store/v1/products/categories/\d+/?$#',
 		'#^/wc/store/v1/products/brands/?$#',
-		'#^/dokan-app/v1/config/?$#',
+		'#^/(?:dokan-app|shop-app)/v1/config/?$#',
 	);
 
 	public static function init() {
