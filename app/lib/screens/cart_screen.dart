@@ -182,9 +182,11 @@ class _CartScreenState extends ConsumerState<CartScreen> {
 
   List<PaymentMethod> _methods(Cart cart, StoreConfig? config) {
     final known = config?.paymentMethods ?? const <PaymentMethod>[];
-    return [
+    final list = [
       for (final id in cart.paymentMethods) known.firstWhere((m) => m.id == id, orElse: () => PaymentMethod(id, id, '')),
     ];
+    // Cash on delivery always last (and so never the pre-selected method).
+    return [...list.where((m) => m.id != 'cod'), ...list.where((m) => m.id == 'cod')];
   }
 
   bool _addressReady(Cart c) {

@@ -475,6 +475,18 @@ class Dokan_App_Admin {
 				<input type="hidden" name="action" value="dokan_app_broadcast">
 				<?php wp_nonce_field( 'dokan_app_broadcast' ); ?>
 				<table class="form-table" role="presentation">
+					<?php if ( Dokan_App_Helpers::is_dokan() ) : ?>
+					<tr>
+						<th scope="row"><label for="b_app">التطبيق</label></th>
+						<td><select id="b_app" name="app">
+							<option value="dokan">دكان</option>
+							<option value="tanin">التنين</option>
+							<option value="pets">بيتس</option>
+							<option value="all">التطبيقات الثلاثة</option>
+						</select>
+						<p class="description">كل تطبيق يوصله إشعاره فقط. رقم المنتج (لو كتبته) لازم يكون من نفس المتجر؛ مع «الثلاثة» يُرسل رابط المنتج لتطبيق دكان فقط.</p></td>
+					</tr>
+					<?php endif; ?>
 					<tr>
 						<th scope="row"><label for="b_title">العنوان</label></th>
 						<td><input id="b_title" class="regular-text" name="title" maxlength="80" required></td>
@@ -778,8 +790,20 @@ class Dokan_App_Admin {
 		}
 		$title_en = isset( $_POST['title_en'] ) ? sanitize_text_field( wp_unslash( $_POST['title_en'] ) ) : '';
 		$body_en  = isset( $_POST['body_en'] ) ? sanitize_textarea_field( wp_unslash( $_POST['body_en'] ) ) : '';
-		$r        = Dokan_App_Push::broadcast( $title, $body, $data, $title_en, $body_en );
-		self::back( ! empty( $r['topic'] ) ? 'sent' : 'sent_fail', max( 0, (int) $r['sent'] ) );
+		$app      = isset( $_POST['app'] ) ? sanitize_key( wp_unslash( $_POST['app'] ) ) : 'dokan';
+		$apps     = 'all' === $app ? array( 'dokan', 'tanin', 'pets' ) : array( in_array( $app, array( 'dokan', 'tanin', 'pets' ), true ) ? $app : 'dokan' );
+		$ok       = false;
+		$sent     = 0;
+		foreach ( $apps as $a ) {
+			$d = $data;
+			if ( 'all' === $app && 'dokan' !== $a ) {
+				unset( $d['product_id'] ); // Product numbers belong to one store.
+			}
+			$r     = Dokan_App_Push::broadcast( $title, $body, $d, $title_en, $body_en, $a );
+			$ok    = $ok || ! empty( $r['topic'] );
+			$sent += max( 0, (int) $r['sent'] );
+		}
+		self::back( $ok ? 'sent' : 'sent_fail', $sent );
 	}
 
 	/**

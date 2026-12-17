@@ -11,6 +11,7 @@ import '../firebase_options.dart';
 import '../l10n/lang.dart';
 import '../router.dart';
 import '../state/providers.dart';
+import '../brand.dart';
 
 /// Firebase push: registers the device with the store and opens the right screen on tap.
 class PushService {
@@ -69,8 +70,11 @@ class PushService {
     if (!_ready) return;
     try {
       final fm = FirebaseMessaging.instance;
-      final on = lang == 'en' ? 'all_en' : 'all_ar';
-      final off = lang == 'en' ? 'all_ar' : 'all_en';
+      // Each store's app has its own broadcast channel (they share one Firebase project):
+      // Dokan keeps all_ar / all_en, the others use <brand>_ar / <brand>_en.
+      final prefix = kDokan ? 'all_' : '${kBrand}_';
+      final on = lang == 'en' ? '${prefix}en' : '${prefix}ar';
+      final off = lang == 'en' ? '${prefix}ar' : '${prefix}en';
       await fm.subscribeToTopic(on);
       await fm.unsubscribeFromTopic(off);
     } catch (e) {
