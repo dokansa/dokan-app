@@ -418,7 +418,29 @@ def release():
     print('version', j['data']['attributes'].get('versionString'), j['data']['attributes'].get('appStoreState'))
 
 
-COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots}
+def submit():
+    """Send the prepared version to App Review (reviewSubmissions API)."""
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    vid = current_version(aid)['id']
+    s, j = call('GET', f'/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW')
+    sub = (j.get('data') or [None])[0]
+    if not sub:
+        s, j = call('POST', '/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': aid}}}}})
+        ok(s, j, 'create submission')
+        sub = j['data']
+    s, j = call('POST', '/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems',
+        'relationships': {'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+                          'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+    ok(s, j, 'add version')
+    s, j = call('PATCH', f'/reviewSubmissions/{sub["id"]}', {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}})
+    ok(s, j, 'submit')
+    s, j = call('GET', f'/appStoreVersions/{vid}')
+    print('state', j['data']['attributes'].get('appStoreState'))
+
+
+COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots, 'submit': submit}
 
 
 if __name__ == '__main__':
