@@ -16,7 +16,7 @@
     "store_url": "https://alttanin.sa",
     "android_package": "sa.alttanin.app",
     "ios_bundle": "sa.alttanin.app",
-    "shorebird_app_id": "",
+    "shorebird_app_id": "f484fb72-0703-4ae2-8640-d1abc1c00302",
     "firebase_android_app_id": "",
     "firebase_ios_app_id": "",
     "icon_background": "#FBF3E4"
@@ -27,7 +27,7 @@
     "store_url": "https://pets.sa",
     "android_package": "sa.pets.app",
     "ios_bundle": "sa.pets.app",
-    "shorebird_app_id": "",
+    "shorebird_app_id": "b58b30a0-6b7c-4ef2-88ec-3176520d5cd6",
     "firebase_android_app_id": "",
     "firebase_ios_app_id": "",
     "icon_background": "#1134ED"
