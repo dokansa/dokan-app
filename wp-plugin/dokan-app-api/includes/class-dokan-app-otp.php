@@ -400,9 +400,24 @@ class Dokan_App_OTP {
 		return ! function_exists( 'ds_wa_enabled' ) || (bool) ds_wa_enabled();
 	}
 
-	/** The store's own SMS sender (theme: Corbit, ds_corbit_otp), used as is. */
+	/**
+	 * The store's own SMS sender, used as is: Dokan's theme (ds_corbit_otp), or a sister store's
+	 * login plugin that sends a whole text (ps_otp_send_sms on pets.sa, or any function named in
+	 * the filter «dokan_app_site_sms_function» taking ( 05xxxxxxxx, text )).
+	 */
 	private static function site_sms() {
-		return function_exists( 'ds_corbit_otp' );
+		return function_exists( 'ds_corbit_otp' ) || '' !== self::site_text_sender();
+	}
+
+	/** Name of a store function that sends a full SMS text: f( '05xxxxxxxx', $text ). */
+	private static function site_text_sender() {
+		$candidates = array_filter( array( (string) apply_filters( 'dokan_app_site_sms_function', '' ), 'ps_otp_send_sms', 'tn_otp_send_sms', 'atn_otp_send_sms' ) );
+		foreach ( $candidates as $fn ) {
+			if ( function_exists( $fn ) ) {
+				return $fn;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -420,8 +435,16 @@ class Dokan_App_OTP {
 			add_filter( 'ds_wa_selected_channel', $hook );
 			$r = ds_wa_send_otp( $local, $code );
 			remove_filter( 'ds_wa_selected_channel', $hook );
-		} else {
+		} elseif ( function_exists( 'ds_corbit_otp' ) ) {
 			$r = ds_corbit_otp( $local, $code );
+		} else {
+			$tpl = (string) Dokan_App_Helpers::setting( Dokan_App_Helpers::is_en() ? 'sms_message_en' : 'sms_message' );
+			if ( false === strpos( $tpl, '{code}' ) ) {
+				$tpl = 'رمز التحقق لتطبيق {store}: {code}';
+			}
+			$text = str_replace( array( '{code}', '{store}' ), array( $code, Dokan_App_Helpers::store_short() ), $tpl );
+			$fn   = self::site_text_sender();
+			$r    = call_user_func( $fn, $local, $text );
 		}
 		if ( false === $r || null === $r || is_wp_error( $r ) || ( is_array( $r ) && isset( $r['ok'] ) && ! $r['ok'] ) ) {
 			Dokan_App_Helpers::log( 'OTP via store sender failed (' . $ch . ')' );
