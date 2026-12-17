@@ -138,6 +138,8 @@ void main() {
     await visit('checkout', () => router.push('/checkout'), wait: 7, pages: 2);
     router.pop();
 
+    await visit('favorites_empty', () => router.push('/favorites'), pages: 0);
+    router.pop();
     await visit('orders', () => router.go('/orders'), pages: 0);
     await visit('account', () => router.go('/account'), pages: 2);
     await visit('login', () => router.push('/login'), pages: 0);

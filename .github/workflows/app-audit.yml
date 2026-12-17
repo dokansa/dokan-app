@@ -3,6 +3,10 @@
 name: App audit
 on:
   workflow_dispatch:
+    inputs:
+      brand:
+        description: "store: dokan, tanin or pets"
+        default: "dokan"
 permissions:
   contents: write
 jobs:
@@ -30,6 +34,7 @@ jobs:
           cache: true
       - name: Android project
         run: |
+          python3 ../tool/brand.py "${{ github.event.inputs.brand || 'dokan' }}" | tee /tmp/brand.env
           flutter create --org sa.dokansa --project-name dokan_app --platforms android .
           rm -rf test
           MANIFEST=android/app/src/main/AndroidManifest.xml
@@ -54,7 +59,7 @@ jobs:
           script: |
             adb shell wm size 1080x2340
             adb shell wm density 480
-            timeout 3900 flutter drive --driver=test_driver/shots.dart --target=integration_test/audit_test.dart --dart-define=STORE_URL=https://dokansa.com --dart-define=SHOT_LANG=ar 2>&1 | tee shots_log.txt || true
+            timeout 3900 flutter drive --driver=test_driver/shots.dart --target=integration_test/audit_test.dart --dart-define=BRAND=${{ github.event.inputs.brand || 'dokan' }} --dart-define=STORE_URL=$(grep ^STORE_URL= /tmp/brand.env | cut -d= -f2-) --dart-define=SHOT_LANG=ar 2>&1 | tee shots_log.txt || true
             mkdir -p shots && grep -a "AUDIT_" shots_log.txt > shots/errors.txt || true
       - run: ls -la shots/
         if: always()
@@ -63,7 +68,7 @@ jobs:
         run: |
           [ -d shots ] || exit 0
           cd shots
-          git init -q -b audit-shots
+          git init -q -b audit-shots-${{ github.event.inputs.brand || 'dokan' }}
           git config user.name "store-shots"; git config user.email "actions@github.com"
           git add . && git commit -qm "Audit $(date -u +%F)"
-          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" audit-shots && break; sleep 20; done
+          for i in 1 2 3 4 5; do git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" audit-shots-${{ github.event.inputs.brand || 'dokan' }} && break; sleep 20; done
