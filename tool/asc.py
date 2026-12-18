@@ -440,7 +440,30 @@ def submit():
     print('state', j['data']['attributes'].get('appStoreState'))
 
 
-COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots, 'submit': submit}
+def health():
+    """Read-only health check: versions, recent builds, customer reviews."""
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    s, vers = call('GET', f'/apps/{aid}/appStoreVersions?filter[platform]=IOS&limit=5')
+    for x in vers.get('data', []):
+        a = x['attributes']
+        print('version', a.get('versionString'), a.get('appStoreState'), a.get('createdDate', '')[:10])
+    s, b = call('GET', f'/builds?filter[app]={aid}&sort=-uploadedDate&limit=5')
+    for x in b.get('data', []):
+        a = x['attributes']
+        print('build', a.get('version'), a.get('processingState'), a.get('uploadedDate', '')[:16], 'expired' if a.get('expired') else '')
+    s, r = call('GET', f'/apps/{aid}/customerReviews?sort=-createdDate&limit=50')
+    revs = r.get('data', [])
+    print('reviews', len(revs), 'http', s)
+    if revs:
+        avg = sum(x['attributes']['rating'] for x in revs) / len(revs)
+        print('avg_rating_of_reviews', round(avg, 2))
+    for x in revs[:20]:
+        a = x['attributes']
+        print('review', a.get('rating'), a.get('createdDate', '')[:10], a.get('territory'), '|', (a.get('title') or '')[:60], '|', (a.get('body') or '').replace('\n', ' ')[:200])
+
+
+COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots, 'submit': submit, 'health': health}
 
 
 if __name__ == '__main__':
