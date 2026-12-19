@@ -436,12 +436,61 @@ class Dokan_App_Helpers {
 	}
 
 	/**
+	 * True when an address belongs to Cloudflare's published edge ranges.
+	 *
+	 * @param string $ip Address.
+	 * @return bool
+	 */
+	public static function is_cloudflare_ip( $ip ) {
+		static $ranges = array(
+			'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18',
+			'190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+			'104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+			'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+		);
+		$bin = @inet_pton( (string) $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( false === $bin ) {
+			return false;
+		}
+		foreach ( $ranges as $cidr ) {
+			list( $net, $bits ) = explode( '/', $cidr );
+			$nb = inet_pton( $net );
+			if ( strlen( $nb ) !== strlen( $bin ) ) {
+				continue;
+			}
+			$bits  = (int) $bits;
+			$bytes = intdiv( $bits, 8 );
+			if ( substr( $nb, 0, $bytes ) !== substr( $bin, 0, $bytes ) ) {
+				continue;
+			}
+			$rem = $bits % 8;
+			if ( 0 === $rem ) {
+				return true;
+			}
+			$mask = ( 0xFF << ( 8 - $rem ) ) & 0xFF;
+			if ( ( ord( $nb[ $bytes ] ) & $mask ) === ( ord( $bin[ $bytes ] ) & $mask ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Client IP (REMOTE_ADDR; proxy headers only if filter allows).
 	 *
 	 * @return string
 	 */
 	public static function client_ip() {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		// The stores sit behind Cloudflare: when the connection really comes from Cloudflare, its
+		// CF-Connecting-IP header holds the customer's address (otherwise every customer would share
+		// a handful of Cloudflare addresses and the per-device limits would hit everyone at once).
+		if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) && self::is_cloudflare_ip( $ip ) ) {
+			$cf = trim( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) );
+			if ( filter_var( $cf, FILTER_VALIDATE_IP ) ) {
+				return $cf;
+			}
+		}
 		if ( apply_filters( 'dokan_app_trust_proxy_headers', false ) ) {
 			foreach ( array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' ) as $h ) {
 				if ( ! empty( $_SERVER[ $h ] ) ) {

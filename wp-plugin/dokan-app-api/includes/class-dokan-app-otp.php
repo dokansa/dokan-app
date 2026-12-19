@@ -157,6 +157,20 @@ class Dokan_App_OTP {
 			return Dokan_App_Helpers::error( 'dokan_app_rate_limited', 'تجاوزت الحد المسموح من المحاولات. حاول مرة أخرى لاحقًا.', 429 );
 		}
 
+		// Per phone: at most 8 codes a day (stops code guessing and paid-message abuse on one number).
+		$day_key = self::key( $phone, 'otpday' );
+		$day_n   = (int) get_transient( $day_key );
+		if ( $day_n >= (int) apply_filters( 'dokan_app_otp_phone_daily_limit', 8 ) ) {
+			return Dokan_App_Helpers::error( 'dokan_app_rate_limited', 'تجاوزت عدد الرموز المسموح لهذا الرقم اليوم. حاول بكرة أو تواصل معنا.', 429 );
+		}
+		// Whole store: a daily ceiling on sent codes, so a flood from many numbers cannot run up the messaging bill.
+		$all_key = 'dokan_app_otp_all_' . gmdate( 'Ymd' );
+		$all_n   = (int) get_transient( $all_key );
+		if ( $all_n >= (int) apply_filters( 'dokan_app_otp_daily_limit', 500 ) ) {
+			Dokan_App_Helpers::log( 'OTP daily ceiling reached' );
+			return Dokan_App_Helpers::error( 'dokan_app_rate_limited', 'الخدمة مشغولة حاليًا، حاول بعد قليل.', 429 );
+		}
+
 		if ( self::test_mode() ) {
 			// Staging only: nothing can be sent from there, so a fixed code is used.
 			$code = self::TEST_CODE;
@@ -174,6 +188,8 @@ class Dokan_App_OTP {
 		$remaining   = HOUR_IN_SECONDS - ( time() - (int) $ip_rec['start'] );
 		set_transient( $ip_key, $ip_rec, max( 60, $remaining ) );
 		set_transient( $phone_rl, 1, 60 );
+		set_transient( $day_key, $day_n + 1, DAY_IN_SECONDS );
+		set_transient( $all_key, $all_n + 1, DAY_IN_SECONDS );
 		set_transient(
 			self::key( $phone, 'otp' ),
 			array(
