@@ -174,7 +174,10 @@ jobs:
         if: env.MODE == 'patch'
         run: |
           PDEF="--dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID"; [ "$BRAND" = dokan ] && PDEF="--dart-define=STORE_URL=$STORE_URL"  # Dokan's release predates these defines (their defaults are Dokan's)
-          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- $PDEF 2>&1 | tee build.log
+          # With plugins pinned to the release date, the patch's Dart matches the release's native plugins;
+          # native diffs then come only from newer CocoaPods dependencies the device never receives.
+          ND=""; [ -n "${{ github.event.inputs.pin_date }}" ] && ND="--allow-native-diffs"
+          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs $ND --no-codesign -- $PDEF 2>&1 | tee build.log
       - name: Clean up key
         if: always()
         run: rm -rf ~/.appstoreconnect
