@@ -463,7 +463,45 @@ def health():
         print('review', a.get('rating'), a.get('createdDate', '')[:10], a.get('territory'), '|', (a.get('title') or '')[:60], '|', (a.get('body') or '').replace('\n', ' ')[:200])
 
 
-COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots, 'submit': submit, 'health': health}
+def call_url(method, url, body=None):
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None,
+                                 headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req) as r:
+            raw = r.read()
+            return r.status, (json.loads(raw) if raw else {})
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b'{}')
+
+
+def open_all():
+    """Make the app available in every App Store country (turns on each territory that is off)."""
+    s, apps = call('GET', '/apps?filter[bundleId]=' + BUNDLE)
+    aid = apps['data'][0]['id']
+    s, av = call('GET', f'/apps/{aid}/appAvailabilityV2')
+    print('availability', s)
+    avail_id = av['data']['id']
+    url = f'https://api.appstoreconnect.apple.com/v2/appAvailabilities/{avail_id}/territoryAvailabilities?limit=200'
+    on = turned = failed = 0
+    while url:
+        s, page = call_url('GET', url)
+        for t in page.get('data', []):
+            if t['attributes'].get('available'):
+                on += 1
+                continue
+            s2, r = call('PATCH', f"/territoryAvailabilities/{t['id']}",
+                         {'data': {'type': 'territoryAvailabilities', 'id': t['id'], 'attributes': {'available': True}}})
+            if s2 in (200, 204):
+                turned += 1
+            else:
+                failed += 1
+                errs = r.get('errors') or [{}]
+                print('fail', s2, (errs[0].get('detail') or errs[0].get('code') or '')[:120])
+        url = (page.get('links') or {}).get('next')
+    print('already_on', on, 'turned_on', turned, 'failed', failed)
+
+
+COMMANDS = {'release': release, 'setup': setup, 'metadata': metadata, 'review': review, 'status': status, 'shots': shots, 'submit': submit, 'health': health, 'open_all': open_all}
 
 
 if __name__ == '__main__':
