@@ -107,6 +107,8 @@ jobs:
         run: |
           set -o pipefail
           DEFINES="--dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_APP_ID=$FB_APP_ID --dart-define=PLAY_PACKAGE=$PKG"
+          # Dokan's store releases predate the BRAND define (its default is dokan): leave it out so patches match them.
+          if [ "$BRAND" = dokan ]; then DEFINES="${DEFINES/--dart-define=BRAND=dokan /}"; fi
           perl -pi -e "s/^version: .*/version: $VNAME+$VCODE/" pubspec.yaml
           if [ "$MODE" = "apk" ]; then
             flutter build apk --release $DEFINES 2>&1 | tee build.log

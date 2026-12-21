@@ -157,7 +157,8 @@ jobs:
       - name: Over-the-air patch
         if: env.MODE == 'patch'
         run: |
-          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- --dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID 2>&1 | tee build.log
+          PDEF="--dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID"; [ "$BRAND" = dokan ] && PDEF="--dart-define=STORE_URL=$STORE_URL"  # Dokan's release predates these defines (their defaults are Dokan's)
+          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- $PDEF 2>&1 | tee build.log
       - name: Clean up key
         if: always()
         run: rm -rf ~/.appstoreconnect
