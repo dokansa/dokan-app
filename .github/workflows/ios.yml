@@ -20,6 +20,12 @@ on:
       release_version:
         description: "patch only: the release to patch, e.g. 6.0.0+3"
         default: ""
+      pin_date:
+        description: "patch only: plugin versions as of the release build (UTC), e.g. 2026-12-17T10:05:00Z"
+        default: ""
+      xcode:
+        description: "Xcode version to use, e.g. 26.3 (patches: the one the release was built with). Empty = newest"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -46,7 +52,11 @@ jobs:
         working-directory: .
         run: |
           ls -d /Applications/Xcode*.app
-          X=$( (ls -d /Applications/Xcode_27*.app 2>/dev/null || true) | (grep -v beta || true) | sort -V | tail -1)
+          XV="${{ github.event.inputs.xcode }}"
+          X=""
+          [ -n "$XV" ] && X=$( (ls -d /Applications/Xcode_${XV}*.app 2>/dev/null || true) | (grep -v beta || true) | sort -V | head -1)
+          [ -n "$XV" ] && [ -z "$X" ] && { echo "::error::Xcode $XV is not on this machine"; exit 1; }
+          [ -n "$X" ] || X=$( (ls -d /Applications/Xcode_27*.app 2>/dev/null || true) | (grep -v beta || true) | sort -V | tail -1)
           [ -n "$X" ] || X=$( (ls -d /Applications/Xcode_2*.app || true) | (grep -v beta || true) | sort -V | tail -1)
           sudo xcode-select -s "$X"
           xcodebuild -version
@@ -120,6 +130,12 @@ jobs:
           grep -n "platform :ios" ios/Podfile
           printf 'flutter_launcher_icons:\n  android: false\n  ios: true\n  image_path: assets/icon.png\n  remove_alpha_ios: true\n' > icons_ios.yaml
           dart run flutter_launcher_icons -f icons_ios.yaml
+      - name: Same plugin versions as the store release (patch only)
+        if: env.MODE == 'patch' && github.event.inputs.pin_date != ''
+        run: |
+          flutter pub deps --json > /tmp/deps.json
+          python3 tool/pin_to_date.py /tmp/deps.json "${{ github.event.inputs.pin_date }}"
+          flutter pub get
       - name: Build (Shorebird release, unsigned archive)
         if: env.MODE != 'patch'
         run: |
@@ -157,7 +173,11 @@ jobs:
       - name: Over-the-air patch
         if: env.MODE == 'patch'
         run: |
-          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs --no-codesign -- --dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID 2>&1 | tee build.log
+          PDEF="--dart-define=BRAND=$BRAND --dart-define=STORE_URL=$STORE_URL --dart-define=FIREBASE_IOS_APP_ID=$FB_IOS_APP_ID"; [ "$BRAND" = dokan ] && PDEF="--dart-define=STORE_URL=$STORE_URL"  # Dokan's release predates these defines (their defaults are Dokan's)
+          # With plugins pinned to the release date, the patch's Dart matches the release's native plugins;
+          # native diffs then come only from newer CocoaPods dependencies the device never receives.
+          ND=""; [ -n "${{ github.event.inputs.pin_date }}" ] && ND="--allow-native-diffs"
+          shorebird patch ios --release-version="$RELEASE_VERSION" --allow-asset-diffs $ND --no-codesign -- $PDEF 2>&1 | tee build.log
       - name: Clean up key
         if: always()
         run: rm -rf ~/.appstoreconnect
