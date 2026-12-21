@@ -327,6 +327,11 @@ class Dokan_App_Admin {
 						<td><input id="cutoff" type="time" name="s[riyadh_cutoff]" value="<?php echo esc_attr( $s['riyadh_cutoff'] ); ?>"></td>
 					</tr>
 					<tr>
+						<th scope="row"><label for="fsm">الشحن المجاني من (ريال)</label></th>
+						<td><input id="fsm" type="number" min="0" step="1" class="small-text" name="s[free_shipping_min]" value="<?php echo esc_attr( isset( $s['free_shipping_min'] ) ? $s['free_shipping_min'] : '' ); ?>">
+						<p class="description">يظهر في سلة التطبيق كشريط «باقي كذا ريال للشحن المجاني». اتركه فاضي ليُقرأ من إعدادات الشحن في ووكومرس.</p></td>
+					</tr>
+					<tr>
 						<th scope="row"><label for="dn_r">ملاحظة التوصيل — الرياض</label></th>
 						<td><textarea id="dn_r" class="large-text" rows="2" name="s[delivery_note_riyadh]"><?php echo esc_textarea( $s['delivery_note_riyadh'] ); ?></textarea></td>
 					</tr>
@@ -337,7 +342,7 @@ class Dokan_App_Admin {
 					<tr>
 						<th scope="row"><label for="dn_x">ملاحظة إضافية</label></th>
 						<td><textarea id="dn_x" class="large-text" rows="2" name="s[delivery_note_extra]"><?php echo esc_textarea( $s['delivery_note_extra'] ); ?></textarea>
-						<p class="description">يستخدمها المساعد الذكي فقط (مثل: لا يوجد توصيل يوم الجمعة).</p></td>
+						<p class="description">تظهر في مربع الشحن في سلة التطبيق ويستخدمها المساعد الذكي (مثل: استلام مجاني من المحل).</p></td>
 					</tr>
 					<tr><th colspan="2"><strong>English</strong></th></tr>
 					<tr>
@@ -604,6 +609,8 @@ class Dokan_App_Admin {
 		$new['riyadh_cutoff']        = preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $cut ) ? $cut : '15:00';
 		$new['delivery_note_riyadh'] = sanitize_textarea_field( $get( 'delivery_note_riyadh' ) );
 		$new['delivery_note_ksa']    = sanitize_textarea_field( $get( 'delivery_note_ksa' ) );
+		$fsm                         = (int) $get( 'free_shipping_min' );
+		$new['free_shipping_min']    = $fsm > 0 && $fsm < 100000 ? (string) $fsm : '';
 		foreach ( array( 'delivery_note_extra', 'delivery_note_riyadh_en', 'delivery_note_ksa_en', 'delivery_note_extra_en', 'popular_searches', 'popular_searches_en', 'complaints_ar', 'complaints_en' ) as $tk ) {
 			$new[ $tk ] = sanitize_textarea_field( $get( $tk ) );
 		}
