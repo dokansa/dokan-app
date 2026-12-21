@@ -368,7 +368,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       padding: const EdgeInsets.only(top: 4, bottom: 8),
                       child: Text(err, style: const TextStyle(color: C.accentText, fontWeight: FontWeight.w600)),
                     ),
-                  const _DeliveryStrip(),
+                  _DeliveryStrip(cart: cart),
                   const SizedBox(height: 14),
                   _CartSuggestions(cart: cart),
                   ],
@@ -388,6 +388,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                           onTap: () => _guard(() => ref.read(cartProvider.notifier).selectRate(r.packageId, r.rateId)),
                         ),
                     ],
+                    const SizedBox(height: 10),
+                    _DeliveryStrip(cart: cart),
                     const SizedBox(height: 14),
                     _StepTitle(icon: Icons.credit_card_rounded, text: context.tr('طريقة الدفع', 'Payment')),
                     if (methods.isEmpty)
@@ -897,22 +899,63 @@ class _StepTitle extends StatelessWidget {
 }
 
 class _DeliveryStrip extends ConsumerWidget {
-  const _DeliveryStrip();
+  const _DeliveryStrip({required this.cart});
+  final Cart cart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cfg = ref.watch(configProvider).valueOrNull;
-    final note = cfg == null
-        ? context.tr('داخل الرياض: من ١ إلى ٣ أيام · خارج الرياض: من ٢ إلى ٧ أيام (الشحن حسب الوزن)',
-            'Riyadh: 1–3 days · Outside Riyadh: 2–7 days (shipping by weight)')
-        : '${cfg.deliveryRiyadh}\n${cfg.deliveryKsa}';
+    final lines = <(IconData, String)>[
+      (Icons.local_shipping_outlined,
+          cfg?.deliveryRiyadh ?? context.tr('داخل الرياض: من ١ إلى ٣ أيام', 'Riyadh: 1–3 days')),
+      (Icons.inventory_2_outlined,
+          cfg?.deliveryKsa ?? context.tr('خارج الرياض: من ٢ إلى ٧ أيام', 'Outside Riyadh: 2–7 days')),
+      if ((cfg?.deliveryExtra ?? '').isNotEmpty) (Icons.storefront_outlined, cfg!.deliveryExtra),
+    ];
+    final min = cfg?.freeShippingMin ?? 0;
+    final have = cart.subtotal.value;
+    final left = min - have;
+    final unit = cart.subtotal.unit;
+    String money(double v) => '${v.toStringAsFixed(unit > 0 ? 2 : 0).replaceAll(RegExp(r'\.00$'), '')} ${context.tr('ريال', 'SAR')}';
+    const text = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: C.primaryDeep, height: 1.35);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: C.mint, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        const Icon(Icons.local_shipping_outlined, size: 18, color: C.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(note, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.primaryDeep))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (min > 0) ...[
+          Row(children: [
+            Icon(left <= 0 ? Icons.celebration_outlined : Icons.local_offer_outlined, size: 18, color: C.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                left <= 0
+                    ? context.tr('طلبك مؤهل للشحن المجاني', 'Your order qualifies for free shipping')
+                    : context.tr('أضف ${money(left)} واحصل على شحن مجاني', 'Add ${money(left)} for free shipping'),
+                style: text.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: (have / min).clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: Colors.white,
+              color: C.primary,
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        for (final (icon, t) in lines)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(icon, size: 17, color: C.primary),
+              const SizedBox(width: 8),
+              Expanded(child: Text(t, style: text)),
+            ]),
+          ),
       ]),
     );
   }

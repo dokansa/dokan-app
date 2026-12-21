@@ -665,6 +665,8 @@ class StoreConfig {
     required this.banners,
     required this.deliveryRiyadh,
     required this.deliveryKsa,
+    this.deliveryExtra = '',
+    this.freeShippingMin = 0,
     required this.whatsapp,
     required this.chatwootBase,
     required this.chatwootToken,
@@ -708,6 +710,10 @@ class StoreConfig {
   final List<PromoBanner> banners;
   final String deliveryRiyadh;
   final String deliveryKsa;
+  /// Third shipping line (e.g. free pickup from the shop); empty = none.
+  final String deliveryExtra;
+  /// Order amount that unlocks free shipping (0 = the store has none).
+  final double freeShippingMin;
   final String whatsapp;
   final String chatwootBase;
   final String chatwootToken;
@@ -740,6 +746,8 @@ class StoreConfig {
       deliveryKsa: cleanText(j['delivery_note_ksa']).isEmpty
           ? AppLang.t('خارج الرياض: من ٢ إلى ٧ أيام، والشحن حسب الوزن', 'Outside Riyadh: 2–7 days, shipping by weight')
           : cleanText(j['delivery_note_ksa']),
+      deliveryExtra: cleanText(j['delivery_note_extra']),
+      freeShippingMin: double.tryParse('${j['free_shipping_min'] ?? 0}') ?? 0,
       otpChannels: [for (final c in (j['otp_channels'] as List? ?? const [])) c.toString()],
       policies: [
         for (final p in (j['policies'] as List? ?? const []))
