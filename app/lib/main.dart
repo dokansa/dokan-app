@@ -15,10 +15,17 @@ import 'services/push_service.dart';
 import 'state/providers.dart';
 import 'theme.dart';
 import 'widgets/update_gate.dart';
+import 'widgets/moved_app.dart';
+import 'app_version.dart';
 import 'brand.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Dokan's old Android app is retired: it only points customers to the new app.
+  if (kPlayPackage == 'com.dokansa.myDokansa') {
+    runApp(const MovedAppScreen());
+    return;
+  }
   ErrorReporter.install();
   final prefs = await SharedPreferences.getInstance();
   await AppLang.load(prefs);
