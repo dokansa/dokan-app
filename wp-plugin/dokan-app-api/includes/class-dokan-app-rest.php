@@ -449,6 +449,8 @@ class Dokan_App_REST {
 					'riyadh_cutoff'        => (string) Dokan_App_Helpers::setting( 'riyadh_cutoff' ),
 					'delivery_note_riyadh' => (string) Dokan_App_Helpers::setting_l( 'delivery_note_riyadh' ),
 					'delivery_note_ksa'    => (string) Dokan_App_Helpers::setting_l( 'delivery_note_ksa' ),
+					'delivery_note_extra'  => (string) Dokan_App_Helpers::setting_l( 'delivery_note_extra' ),
+					'free_shipping_min'    => self::free_shipping_min(),
 					'whatsapp'             => self::whatsapp_number(),
 					'chatwoot'             => array(
 						'base_url'      => untrailingslashit( (string) Dokan_App_Helpers::setting( 'chatwoot_base_url' ) ),
@@ -996,6 +998,35 @@ class Dokan_App_REST {
 			'label'        => Dokan_App_Helpers::t( 'اكتب اللي تبيه ينحفر على القلادة', 'What should we engrave on the tag?' ),
 			'placeholder'  => Dokan_App_Helpers::t( 'مثال: اسم حيوانك ورقم جوالك', "e.g. your pet's name and your phone number" ),
 		);
+	}
+
+	/**
+	 * Lowest order amount that unlocks free shipping in any zone (0 = none), for the app's progress bar.
+	 * Read from WooCommerce's own free-shipping methods; the setting «free_shipping_min» overrides it.
+	 *
+	 * @return float
+	 */
+	private static function free_shipping_min() {
+		$set = (float) Dokan_App_Helpers::setting( 'free_shipping_min' );
+		if ( $set > 0 ) {
+			return $set;
+		}
+		if ( ! class_exists( 'WC_Shipping_Zones' ) ) {
+			return 0.0;
+		}
+		$min = 0.0;
+		foreach ( WC_Shipping_Zones::get_zones() as $zone ) {
+			foreach ( (array) ( isset( $zone['shipping_methods'] ) ? $zone['shipping_methods'] : array() ) as $m ) {
+				if ( 'free_shipping' !== $m->id || 'yes' !== $m->enabled ) {
+					continue;
+				}
+				$amt = (float) $m->get_option( 'min_amount' );
+				if ( $amt > 0 && ( 0.0 === $min || $amt < $min ) ) {
+					$min = $amt;
+				}
+			}
+		}
+		return $min;
 	}
 
 	/**
