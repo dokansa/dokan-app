@@ -23,6 +23,9 @@ on:
       pin_date:
         description: "patch only: plugin versions as of the release build (UTC), e.g. 2026-12-17T10:05:00Z"
         default: ""
+      xcode:
+        description: "Xcode version to use, e.g. 26.3 (patches: the one the release was built with). Empty = newest"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -49,7 +52,11 @@ jobs:
         working-directory: .
         run: |
           ls -d /Applications/Xcode*.app
-          X=$( (ls -d /Applications/Xcode_27*.app 2>/dev/null || true) | (grep -v beta || true) | sort -V | tail -1)
+          XV="${{ github.event.inputs.xcode }}"
+          X=""
+          [ -n "$XV" ] && X=$( (ls -d /Applications/Xcode_${XV}*.app 2>/dev/null || true) | (grep -v beta || true) | sort -V | head -1)
+          [ -n "$XV" ] && [ -z "$X" ] && { echo "::error::Xcode $XV is not on this machine"; exit 1; }
+          [ -n "$X" ] || X=$( (ls -d /Applications/Xcode_27*.app 2>/dev/null || true) | (grep -v beta || true) | sort -V | tail -1)
           [ -n "$X" ] || X=$( (ls -d /Applications/Xcode_2*.app || true) | (grep -v beta || true) | sort -V | tail -1)
           sudo xcode-select -s "$X"
           xcodebuild -version
