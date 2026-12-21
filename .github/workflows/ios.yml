@@ -20,6 +20,9 @@ on:
       release_version:
         description: "patch only: the release to patch, e.g. 6.0.0+3"
         default: ""
+      pin_date:
+        description: "patch only: plugin versions as of the release build (UTC), e.g. 2026-12-17T10:05:00Z"
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -120,6 +123,12 @@ jobs:
           grep -n "platform :ios" ios/Podfile
           printf 'flutter_launcher_icons:\n  android: false\n  ios: true\n  image_path: assets/icon.png\n  remove_alpha_ios: true\n' > icons_ios.yaml
           dart run flutter_launcher_icons -f icons_ios.yaml
+      - name: Same plugin versions as the store release (patch only)
+        if: env.MODE == 'patch' && github.event.inputs.pin_date != ''
+        run: |
+          flutter pub deps --json > /tmp/deps.json
+          python3 tool/pin_to_date.py /tmp/deps.json "${{ github.event.inputs.pin_date }}"
+          flutter pub get
       - name: Build (Shorebird release, unsigned archive)
         if: env.MODE != 'patch'
         run: |
