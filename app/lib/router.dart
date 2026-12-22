@@ -188,7 +188,7 @@ class _Shell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final count = ref.watch(cartCountProvider);
     final tabs = [
-      (Icons.home_outlined, context.tr('الرئيسية', 'Home')),
+      (Icons.home_rounded, context.tr('الرئيسية', 'Home')),
       (Icons.grid_view_rounded, context.tr('الأقسام', 'Shop')),
       (Icons.shopping_bag_outlined, context.tr('السلة', 'Cart')),
       (Icons.inventory_2_outlined, context.tr('طلباتي', 'Orders')),

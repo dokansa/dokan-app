@@ -12,6 +12,7 @@ import '../widgets/pay_logos.dart';
 import '../widgets/shop_ui.dart';
 import '../state/wishlist.dart';
 import '../widgets/favorite_button.dart';
+import '../widgets/glyph_icon.dart';
 
 class ProductScreen extends ConsumerWidget {
   const ProductScreen({super.key, required this.id});
@@ -164,7 +165,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                   color: kSale,
                   child: Row(
                     children: [
-                      const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: Colors.white, size: 20)),
+                      const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: Colors.white, size: 20)),
                       const SizedBox(width: 4),
                       Text(context.tr('عرض فلاش', 'Flash deal'),
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
@@ -203,8 +204,8 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                         child: Row(
                           children: [
                             for (var i = 1; i <= 5; i++)
-                              Icon(
-                                p.rating >= i ? Icons.star_rounded : (p.rating >= i - 0.5 ? Icons.star_half_rounded : Icons.star_outline_rounded),
+                              GlyphIcon(
+                                p.rating >= i ? Glyph.star : (p.rating >= i - 0.5 ? Glyph.starHalf : Glyph.starOutline),
                                 size: 16,
                                 color: const Color(0xFFE8A317),
                               ),
@@ -219,7 +220,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          const ExcludeSemantics(child: Icon(Icons.local_fire_department_rounded, color: kSale, size: 18)),
+                          const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: kSale, size: 18)),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
@@ -376,7 +377,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
               ),
               const Divider(height: 1, indent: 12, endIndent: 12, color: C.line),
               _InfoRow(
-                icon: Icons.verified_outlined,
+                icon: Icons.check_circle_rounded,
                 title: context.tr('منتجات أصلية', 'Genuine products'),
                 text: context.tr('كل منتجاتنا أصلية ومن موزعين معتمدين', 'All our products are genuine, from authorised distributors'),
               ),
@@ -650,7 +651,7 @@ class _Similar extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ShopSectionTitle(context.tr('ممكن يعجبك كمان', 'You may also like'), icon: Icons.thumb_up_alt_rounded),
+          ShopSectionTitle(context.tr('ممكن يعجبك كمان', 'You may also like'), icon: Icons.thumb_up_alt_outlined),
           const SizedBox(height: 6),
           GridView.builder(
             shrinkWrap: true,

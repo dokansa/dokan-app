@@ -5,6 +5,7 @@ import '../l10n/lang.dart';
 import '../state/wishlist.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'glyph_icon.dart';
 
 /// Heart on product cards and the product page: adds to / removes from favourites.
 class FavoriteButton extends ConsumerWidget {
@@ -41,8 +42,8 @@ class FavoriteButton extends ConsumerWidget {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
                 transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                child: Icon(
-                  on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                child: GlyphIcon(
+                  on ? Glyph.heart : Glyph.heartOutline,
                   key: ValueKey(on),
                   size: size * 0.56,
                   color: on ? C.accentText : C.ink,

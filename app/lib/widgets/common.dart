@@ -233,7 +233,7 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                         decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: C.ink, width: 1.4)),
                         child: _busy
                             ? const Padding(padding: EdgeInsets.all(7), child: CircularProgressIndicator(strokeWidth: 2, color: C.ink))
-                            : const Icon(Icons.add_shopping_cart_outlined, color: C.ink, size: 16),
+                            : const Icon(Icons.shopping_bag_outlined, color: C.ink, size: 16),
                       ),
                     ),
                   ),

@@ -94,6 +94,19 @@ jobs:
           grep -q "checkReleaseBuilds" "$GRADLE" || perl -0pi -e 's/(\nandroid\s*\{)/$1\n    lint { checkReleaseBuilds = false; abortOnError = false }/' "$GRADLE"
           grep -nE "applicationId|targetSdk|minSdk|compileSdk" "$GRADLE"
       - run: flutter pub get
+      - name: Only icons the store release contains (patch only)
+        if: env.MODE == 'patch' && github.event.inputs.pin_date != ''
+        run: |
+          # The release's icon font is trimmed to the icons its code used; an update that uses any
+          # other icon shows a wrong symbol on customers' phones, so stop the update instead.
+          cd ..
+          git fetch -q --unshallow origin 2>/dev/null || git fetch -q --depth=1000 origin || true
+          REL=$(git rev-list -1 --before="${{ github.event.inputs.pin_date }}" origin/main)
+          git grep -hoE "Icons\.[a-z0-9_]+" "$REL" -- app/lib | sort -u > /tmp/icons_rel
+          git grep -hoE "Icons\.[a-z0-9_]+" HEAD -- app/lib | sort -u > /tmp/icons_now
+          MISS=$(comm -13 /tmp/icons_rel /tmp/icons_now | tr '\n' ' ')
+          if [ -n "$MISS" ]; then echo "::error title=icons::Not in the store release: $MISS"; exit 1; fi
+          echo "icons ok (release $REL)"
       - name: Same plugin versions as the store release (patch only)
         if: env.MODE == 'patch' && env.PIN_DATE != ''
         run: |

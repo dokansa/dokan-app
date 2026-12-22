@@ -86,7 +86,7 @@ class OrderSuccessScreen extends ConsumerWidget {
                               textDirection: TextDirection.ltr,
                               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
                           const SizedBox(width: 8),
-                          const Icon(Icons.copy_rounded, size: 18, color: C.muted),
+                          const Icon(Icons.description_outlined, size: 18, color: C.muted),
                         ],
                       ),
                     ),

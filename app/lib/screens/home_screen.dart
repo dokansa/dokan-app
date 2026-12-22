@@ -226,7 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     ProductRail(
                       title: context.tr('الأكثر مبيعاً$forKind', 'Best sellers$forKind'),
-                      icon: Icons.local_fire_department_rounded,
+                      icon: Icons.local_fire_department_outlined,
                       products: ref.watch(bestSellersProvider),
                       action: context.tr('المزيد', 'More'),
                       onAction: () => context.push('/best-sellers${petCat == null ? '' : '?cat=$petCat'}'),
@@ -358,7 +358,7 @@ class _HomeHeader extends StatelessWidget {
         IconButton(
           tooltip: context.tr('مساعد ${Brand.shortAr}', '${Brand.shortEn} assistant'),
           onPressed: () => context.push('/assistant'),
-          icon: const Icon(Icons.auto_awesome_outlined, color: C.ink),
+          icon: const Icon(Icons.auto_awesome_rounded, color: C.ink),
         ),
         IconButton(
           tooltip: context.tr('كلمنا واتساب', 'WhatsApp us'),
@@ -374,7 +374,7 @@ class _HomeHeader extends StatelessWidget {
             );
             if (!ok && context.mounted) context.push('/support');
           },
-          icon: const Icon(Icons.support_agent_outlined, color: C.ink),
+          icon: const Icon(Icons.support_agent_rounded, color: C.ink),
         ),
         const SizedBox(width: 4),
       ],
@@ -522,7 +522,7 @@ class _InfoStrip extends StatelessWidget {
         children: [
           item(Icons.local_shipping_outlined, context.tr('توصيل الرياض 24–48 ساعة', 'Riyadh delivery in 24–48h')),
           const SizedBox(width: 14),
-          item(Icons.verified_outlined, context.tr('منتجات أصلية', 'Genuine products')),
+          item(Icons.check_circle_rounded, context.tr('منتجات أصلية', 'Genuine products')),
         ],
       ),
     );
@@ -685,7 +685,7 @@ class _FlashDeals extends ConsumerWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 2),
           child: Row(
             children: [
-              const ExcludeSemantics(child: Icon(Icons.bolt_rounded, color: kSale, size: 22)),
+              const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: kSale, size: 22)),
               const SizedBox(width: 4),
               Text(context.tr('عروض فلاش', 'Flash deals'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               const SizedBox(width: 8),

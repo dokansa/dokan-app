@@ -910,7 +910,7 @@ class _DeliveryStrip extends ConsumerWidget {
           cfg?.deliveryRiyadh ?? context.tr('داخل الرياض: من ١ إلى ٣ أيام', 'Riyadh: 1–3 days')),
       (Icons.inventory_2_outlined,
           cfg?.deliveryKsa ?? context.tr('خارج الرياض: من ٢ إلى ٧ أيام', 'Outside Riyadh: 2–7 days')),
-      if ((cfg?.deliveryExtra ?? '').isNotEmpty) (Icons.storefront_outlined, cfg!.deliveryExtra),
+      if ((cfg?.deliveryExtra ?? '').isNotEmpty) (Icons.location_on_outlined, cfg!.deliveryExtra),
     ];
     final min = cfg?.freeShippingMin ?? 0;
     final have = cart.subtotal.value;
@@ -924,7 +924,7 @@ class _DeliveryStrip extends ConsumerWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (min > 0) ...[
           Row(children: [
-            Icon(left <= 0 ? Icons.celebration_outlined : Icons.local_offer_outlined, size: 18, color: C.primary),
+            Icon(left <= 0 ? Icons.check_circle_rounded : Icons.local_offer_outlined, size: 18, color: C.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -1700,9 +1700,9 @@ class _ShopSafely extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               item(Icons.lock_outline_rounded, context.tr('دفع آمن ومشفّر', 'Secure payment')),
-              item(Icons.verified_outlined, context.tr('منتجات أصلية', 'Genuine products')),
+              item(Icons.check_circle_rounded, context.tr('منتجات أصلية', 'Genuine products')),
               item(Icons.local_shipping_outlined, context.tr('توصيل سريع', 'Fast delivery')),
-              item(Icons.support_agent_outlined, context.tr('دعم العملاء', 'Customer support')),
+              item(Icons.support_agent_rounded, context.tr('دعم العملاء', 'Customer support')),
             ],
           ),
         ],

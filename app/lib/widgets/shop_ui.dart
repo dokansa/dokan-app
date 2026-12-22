@@ -248,7 +248,7 @@ class TrustStrip extends StatelessWidget {
       child: Row(
         children: [
           item(Icons.local_shipping_outlined, context.tr('توصيل سريع', 'Fast delivery')),
-          item(Icons.verified_outlined, context.tr('منتجات أصلية', 'Genuine products')),
+          item(Icons.check_circle_rounded, context.tr('منتجات أصلية', 'Genuine products')),
           item(Icons.lock_outline_rounded, context.tr('دفع آمن', 'Secure payment')),
         ],
       ),

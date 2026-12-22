@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/permission_prompts.dart';
 import '../brand.dart';
+import '../widgets/glyph_icon.dart';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -202,7 +203,7 @@ class AccountScreen extends ConsumerWidget {
               },
             ),
           _Tile(
-            icon: Icons.favorite_border_rounded,
+            glyph: Glyph.heartOutline,
             title: context.tr('المفضلة', 'Favourites'),
             onTap: () => context.push('/favorites'),
           ),
@@ -249,8 +250,9 @@ class AccountScreen extends ConsumerWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.title, required this.onTap, this.danger = false});
-  final IconData icon;
+  const _Tile({this.icon, this.glyph, required this.title, required this.onTap, this.danger = false});
+  final IconData? icon;
+  final Glyph? glyph;
   final String title;
   final VoidCallback onTap;
   final bool danger;
@@ -262,7 +264,9 @@ class _Tile extends StatelessWidget {
           color: C.surface,
           borderRadius: BorderRadius.circular(R.card),
           child: ListTile(
-            leading: Icon(icon, color: danger ? C.accentText : C.primary),
+            leading: glyph != null
+                ? GlyphIcon(glyph!, color: danger ? C.accentText : C.primary)
+                : Icon(icon, color: danger ? C.accentText : C.primary),
             title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: danger ? C.accentText : C.ink)),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: onTap,

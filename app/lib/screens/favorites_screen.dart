@@ -8,6 +8,7 @@ import '../state/wishlist.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/shop_ui.dart';
+import '../widgets/glyph_icon.dart';
 
 /// «المفضلة»: the customer's saved products (on their account when signed in).
 class FavoritesScreen extends ConsumerWidget {
@@ -26,7 +27,7 @@ class FavoritesScreen extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.favorite_border_rounded, size: 56, color: C.muted),
+                    const GlyphIcon(Glyph.heartOutline, size: 56, color: C.muted),
                     const SizedBox(height: 12),
                     Text(context.tr('ما عندك منتجات مفضلة للحين', 'No favourites yet'),
                         style: display(18, weight: FontWeight.w700)),
@@ -72,7 +73,7 @@ class _Grid extends ConsumerWidget {
                   color: C.brandWash,
                   borderRadius: BorderRadius.circular(R.card),
                   child: ListTile(
-                    leading: const Icon(Icons.cloud_done_outlined, color: C.brand),
+                    leading: const Icon(Icons.check_circle_rounded, color: C.brand),
                     title: Text(context.tr('سجّل دخولك عشان تنحفظ مفضلتك في حسابك', 'Sign in to keep your favourites on your account'),
                         style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
                     onTap: () => context.push('/login'),
