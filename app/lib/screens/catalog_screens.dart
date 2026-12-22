@@ -474,7 +474,7 @@ class OffersHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       child: Row(
         children: [
-          const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: Colors.white, size: 26)),
+          const ExcludeSemantics(child: Icon(Icons.local_offer_outlined, color: Colors.white, size: 26)),
           const SizedBox(width: 4),
           Expanded(
             child: Column(

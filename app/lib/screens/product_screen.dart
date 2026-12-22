@@ -165,7 +165,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                   color: kSale,
                   child: Row(
                     children: [
-                      const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: Colors.white, size: 20)),
+                      const ExcludeSemantics(child: Icon(Icons.local_offer_outlined, color: Colors.white, size: 20)),
                       const SizedBox(width: 4),
                       Text(context.tr('عرض فلاش', 'Flash deal'),
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
@@ -220,7 +220,7 @@ class _ProductViewState extends ConsumerState<_ProductView> {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: kSale, size: 18)),
+                          const ExcludeSemantics(child: Icon(Icons.local_offer_outlined, color: kSale, size: 18)),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
@@ -651,7 +651,7 @@ class _Similar extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ShopSectionTitle(context.tr('ممكن يعجبك كمان', 'You may also like'), icon: Icons.thumb_up_alt_outlined),
+          ShopSectionTitle(context.tr('ممكن يعجبك كمان', 'You may also like'), icon: Icons.auto_awesome_rounded),
           const SizedBox(height: 6),
           GridView.builder(
             shrinkWrap: true,

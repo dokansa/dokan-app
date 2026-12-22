@@ -226,7 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     ProductRail(
                       title: context.tr('الأكثر مبيعاً$forKind', 'Best sellers$forKind'),
-                      icon: Icons.local_fire_department_outlined,
+                      icon: Icons.local_offer_outlined,
                       products: ref.watch(bestSellersProvider),
                       action: context.tr('المزيد', 'More'),
                       onAction: () => context.push('/best-sellers${petCat == null ? '' : '?cat=$petCat'}'),
@@ -685,7 +685,7 @@ class _FlashDeals extends ConsumerWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 4, 2),
           child: Row(
             children: [
-              const ExcludeSemantics(child: Icon(Icons.local_fire_department_outlined, color: kSale, size: 22)),
+              const ExcludeSemantics(child: Icon(Icons.local_offer_outlined, color: kSale, size: 22)),
               const SizedBox(width: 4),
               Text(context.tr('عروض فلاش', 'Flash deals'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               const SizedBox(width: 8),
